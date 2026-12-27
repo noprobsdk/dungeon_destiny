@@ -22,7 +22,7 @@
         {
           "binding": "PLAYER_D1",
           "database_name": "dd-dev-player",
-          "database_id": "00000000-0000-0000-0000-000000000000",
+          "database_id": "a5f351f7-eb99-4abe-997a-f2fed2224dc1",
           "migrations_dir": "migrations"
         }
       ],

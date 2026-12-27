@@ -2,13 +2,18 @@
 # the version with the gateway (DD-023), then calls /health and shows the
 # result. Every failure leads to a connection error with a retry button. Both
 # update screens have an Update button that opens the gateway's update link.
+# FR-00006: after the health check it signs in (AuthSession), calls GET /me,
+# and shows "Signed in" with the start of the account_id. If Play Games does
+# not sign the player in, it shows the sign-in screen; without Play Games, a
+# message that Play Games is needed. The app always has a session; a test
+# that sets only `client` runs the FR-00005 steps without sign-in.
 class_name LoadingScreen
 extends Control
 
 signal finished(state: State)
 signal _dismissed
 
-enum State { IDLE, CHECKING_VERSION, CONNECTING, UPDATE_AVAILABLE, UPDATE_REQUIRED, CONNECTION_ERROR, READY }
+enum State { IDLE, CHECKING_VERSION, CONNECTING, UPDATE_AVAILABLE, UPDATE_REQUIRED, CONNECTION_ERROR, READY, SIGNING_IN, SIGN_IN_REQUIRED, PLAY_GAMES_MISSING }
 
 # 48 dp at the 720-pixel-wide base viewport, which maps to a 360 dp phone.
 const MIN_BUTTON_HEIGHT := 96.0
@@ -17,6 +22,7 @@ const MARGIN := 32
 # Tests set these before the screen enters the tree.
 var autostart := true
 var client: ApiClient
+var session: AuthSession
 # Opens a link outside the app. Tests replace it so nothing is opened.
 var url_opener: Callable = Callable(OS, "shell_open")
 var state: State = State.IDLE
@@ -26,6 +32,8 @@ var _status: Label
 var _message: Label
 var _health: Label
 var _request_id: Label
+var _account: Label
+var _sign_in: Button
 var _dismiss: Button
 var _retry: Button
 var _update: Button
@@ -42,6 +50,7 @@ func _ready() -> void:
 		var transport := HttpTransport.new()
 		add_child(transport)
 		client = ApiClient.new(transport, AppInfo.gateway_url())
+		session = AuthSession.new(client, PlayGamesService.new(), TokenStore.new(), PlayGamesService.web_client_id())
 	if autostart:
 		run()
 
@@ -81,8 +90,67 @@ func run() -> void:
 			return
 	var body: Dictionary = health.body
 	_health.text = "Server: %s · %s\nServer version: %s" % [body.status, body.meta.environment, body.meta.version.tag]
-	_set_state(State.READY, "Ready")
+	if session == null:
+		_set_state(State.READY, "Ready")
+		finished.emit(state)
+		return
+	_set_state(State.SIGNING_IN, "Signing in…")
+	await _finish_sign_in(await session.start())
+
+
+# Shows the screen that follows a sign-in step.
+func _finish_sign_in(outcome: Dictionary) -> void:
+	match outcome.step:
+		AuthSession.Step.SIGN_IN_NEEDED:
+			_show_sign_in()
+			return
+		AuthSession.Step.PLAY_GAMES_MISSING:
+			_show_play_games_missing()
+			return
+		AuthSession.Step.CONNECTION_ERROR:
+			_show_connection_error(outcome.result)
+			return
+		AuthSession.Step.UPDATE_REQUIRED:
+			_show_update_required()
+			return
+	var me: Dictionary = await session.get_authorized("/me")
+	if me.step != AuthSession.Step.SIGNED_IN:
+		await _finish_sign_in(me)
+		return
+	match VersionCheck.health_outcome(me.result):
+		VersionCheck.Outcome.UPDATE_REQUIRED:
+			_show_update_required()
+			return
+		VersionCheck.Outcome.CONNECTION_ERROR:
+			_show_connection_error(me.result)
+			return
+	var data: Variant = me.result.body.data
+	var account_id: Variant = data.get("accountId") if data is Dictionary else null
+	if not account_id is String or (account_id as String).length() < 8:
+		_show_connection_error(me.result)
+		return
+	_set_state(State.READY, "Signed in")
+	_account.text = "Account %s" % (account_id as String).substr(0, 8)
 	finished.emit(state)
+
+
+func _show_sign_in() -> void:
+	_set_state(State.SIGN_IN_REQUIRED, "")
+	_message.text = "Dungeon Destiny saves your progress to your Play Games account. Sign in to play."
+	_sign_in.visible = true
+	finished.emit(state)
+
+
+func _show_play_games_missing() -> void:
+	_set_state(State.PLAY_GAMES_MISSING, "")
+	_message.text = "Dungeon Destiny needs Google Play Games. Install or update Google Play Games, then try again."
+	_retry.visible = true
+	finished.emit(state)
+
+
+func _on_sign_in_pressed() -> void:
+	_set_state(State.SIGNING_IN, "Signing in…")
+	await _finish_sign_in(await session.sign_in_manually())
 
 
 func _show_update_required() -> void:
@@ -107,9 +175,12 @@ func _set_state(new_state: State, status_text: String) -> void:
 	_retry.visible = false
 	_dismiss.visible = false
 	_update.visible = false
+	_sign_in.visible = false
 	_request_id.text = ""
-	if new_state == State.CHECKING_VERSION:
+	_account.text = ""
+	if new_state == State.CHECKING_VERSION or new_state == State.SIGNING_IN:
 		_message.text = ""
+	if new_state == State.CHECKING_VERSION:
 		_health.text = ""
 	print("[loading] %s" % State.keys()[new_state])
 
@@ -148,6 +219,11 @@ func _build() -> void:
 	column.add_child(_health)
 	_request_id = _label("RequestIdLabel", "", 18)
 	column.add_child(_request_id)
+	_account = _label("AccountLabel", "", 20)
+	column.add_child(_account)
+	_sign_in = _button("SignInButton", "Sign in with Play Games")
+	_sign_in.pressed.connect(_on_sign_in_pressed)
+	column.add_child(_sign_in)
 	_update = _button("UpdateButton", "Update")
 	_update.pressed.connect(_on_update_pressed)
 	column.add_child(_update)

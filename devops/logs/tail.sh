@@ -12,7 +12,9 @@
 #   devops/logs/tail.sh [-n lines]
 #
 # -n is the number of lines, a whole number from 1 to 100; the default is 10.
-# Times are in UTC. For live lines, use wrangler tail (devops/README.md).
+# Times are in UTC. FR-00006: account is the accountId of calls made with a
+# valid access token, shortened to 8 characters as the app shows it.
+# For live lines, use wrangler tail (devops/README.md).
 #
 # Exit status: 0 on success, 1 when Cloudflare refuses the query, or 2 for a
 # usage error or missing credentials.
@@ -72,12 +74,13 @@ if [ "$(jq -r '.success' "$work/answer.json" 2>/dev/null)" != "true" ]; then
   exit 1
 fi
 
-printf 'time (UTC)\tmethod\tpath\tstatus\tcode\tplatform\tbuild\tversionCheck\trequestId\n'
+printf 'time (UTC)\tmethod\tpath\tstatus\tcode\tplatform\tbuild\tversionCheck\taccount\trequestId\n'
 jq -r '.result.events.events // []
   | map(select(.source.event? == "request"))
   | sort_by(.timestamp)
   | .[]
   | [(.timestamp / 1000 | floor | strftime("%Y-%m-%d %H:%M:%S")), .source.method, .source.path,
      (.source.status | tostring), (.source.code // "-"), (.source.platform // "-"),
-     (.source.build // "-" | tostring), (.source.versionCheck // "-"), .source.requestId]
+     (.source.build // "-" | tostring), (.source.versionCheck // "-"),
+     (.source.accountId // "-" | .[0:8]), .source.requestId]
   | @tsv' "$work/answer.json" | tail -n "$count"

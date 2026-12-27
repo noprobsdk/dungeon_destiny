@@ -57,14 +57,12 @@ fi
 exit 0
 STUB
 
+  # FR-00006: keytool only lists the key; it prints the SHA-1 the test sets.
   cat >"$FAKEBIN/keytool" <<'STUB'
 #!/usr/bin/env bash
 echo "keytool $*" >>"$LOG"
-prev=""
-for arg in "$@"; do
-  [ "$prev" = "-keystore" ] && { mkdir -p "$(dirname "$arg")"; echo "keystore" >"$arg"; }
-  prev="$arg"
-done
+echo "Alias name: androiddebugkey"
+echo "	 SHA1: ${FAKE_KEY_SHA1:-A5:43:BB:99:C8:D4:B0:DC:52:EF:E0:BB:5A:A5:3C:F7:31:67:7D:FB}"
 STUB
 
   cat >"$FAKEBIN/javac" <<'STUB'
@@ -94,8 +92,31 @@ STUB
   mkdir -p "$HOME/.local/share/godot/export_templates/4.6.3.stable"
   touch "$HOME/.local/share/godot/export_templates/4.6.3.stable/android_debug.apk"
 
+  # FR-00006: the Android build template, an unpacked template whose gradlew
+  # records its arguments and writes the plugin's AAR, the registered dev
+  # upload key, and its SHA-1.
+  touch "$HOME/.local/share/godot/export_templates/4.6.3.stable/android_source.zip"
+  local template="$FAKE_REPO/apps/game-client/build/android-template"
+  mkdir -p "$template"
+  cat >"$template/gradlew" <<'STUB'
+#!/usr/bin/env bash
+echo "gradlew $*" >>"$LOG"
+prev=""
+for arg in "$@"; do
+  [ "$prev" = "-p" ] && project="$arg"
+  prev="$arg"
+done
+[ "${FAKE_GRADLE:-ok}" = ok ] || exit 1
+mkdir -p "$project/build/outputs/aar"
+echo "aar" >"$project/build/outputs/aar/play_games-release.aar"
+STUB
+  chmod +x "$template/gradlew"
+  mkdir -p "$HOME/.local/share/godot/keystores"
+  echo "keystore" >"$HOME/.local/share/godot/keystores/debug.keystore"
+  echo "A5:43:BB:99:C8:D4:B0:DC:52:EF:E0:BB:5A:A5:3C:F7:31:67:7D:FB" >"$FAKE_REPO/apps/game-client/dev-upload-key.sha1"
+
   export GODOT="$FAKEBIN/godot"
-  unset ADB FAKE_GODOT_VERSION FAKE_CLIENT_TESTS FAKE_EXPORT FAKE_ADB_DEVICES FAKE_JAVA_VERSION WSL_DISTRO_NAME
+  unset ADB FAKE_GODOT_VERSION FAKE_CLIENT_TESTS FAKE_EXPORT FAKE_ADB_DEVICES FAKE_JAVA_VERSION WSL_DISTRO_NAME FAKE_KEY_SHA1 FAKE_GRADLE
   export PATH="$FAKEBIN:/usr/bin:/bin"
 }
 
@@ -125,22 +146,14 @@ else
 fi
 teardown
 
-setup
-name="FR-00005: build-apk creates Godot's debug keystore when it is missing"
-build
-if [ -s "$HOME/$KEYSTORE_REL" ] && grep -q "keytool -genkeypair" "$LOG" && grep -q "androiddebugkey" "$LOG"; then
-  pass "$name"
-else
-  fail "$name" "calls: $(cat "$LOG")"
-fi
-teardown
+# FR-00005's "build-apk creates Godot's debug keystore when it is missing" is
+# replaced by FR-00006: the build stops instead (tests/FR-00006/build_apk_test.sh).
 
 setup
 name="FR-00005: build-apk keeps an existing debug keystore"
-mkdir -p "$(dirname "$HOME/$KEYSTORE_REL")"
 echo "existing" >"$HOME/$KEYSTORE_REL"
 build
-if [ "$STATUS" -eq 0 ] && ! grep -q "keytool" "$LOG" && [ "$(cat "$HOME/$KEYSTORE_REL")" = "existing" ]; then
+if [ "$STATUS" -eq 0 ] && ! grep -q "keytool -genkeypair" "$LOG" && [ "$(cat "$HOME/$KEYSTORE_REL")" = "existing" ]; then
   pass "$name"
 else
   fail "$name" "calls: $(cat "$LOG")"
@@ -315,6 +328,45 @@ if [ "$STATUS" -eq 0 ] && grep -q "^adb install -r" "$LOG"; then
   pass "$name"
 else
   fail "$name" "status $STATUS; calls: $(cat "$LOG")"
+fi
+teardown
+
+setup
+name="build-apk --install reads Windows adb.exe output with CR LF line ends"
+cat >"$FAKEBIN/adb" <<'STUB'
+#!/usr/bin/env bash
+echo "adb $*" >>"$LOG"
+if [ "$1" = "devices" ]; then printf 'List of devices attached\r\nR52R808MA0P\tdevice\r\n\r\n'; fi
+STUB
+chmod +x "$FAKEBIN/adb"
+build --install
+if [ "$STATUS" -eq 0 ] && grep -q "^adb install -r" "$LOG"; then
+  pass "$name"
+else
+  fail "$name" "status $STATUS; output: $OUTPUT"
+fi
+teardown
+
+setup
+name="build-apk --install-only installs the built APK without building or testing"
+mkdir -p "$(dirname "$FAKE_REPO/$APK_REL")"
+echo "built" >"$FAKE_REPO/$APK_REL"
+build --install-only
+if [ "$STATUS" -eq 0 ] && grep -q "^adb install -r $FAKE_REPO/$APK_REL" "$LOG" \
+  && ! grep -q "export-debug\|client_test\|keytool" "$LOG" && [ "$(cat "$FAKE_REPO/$APK_REL")" = "built" ]; then
+  pass "$name"
+else
+  fail "$name" "status $STATUS; output: $OUTPUT; calls: $(cat "$LOG")"
+fi
+teardown
+
+setup
+name="build-apk --install-only fails when no APK is built"
+build --install-only
+if [ "$STATUS" -eq 1 ] && printf '%s' "$OUTPUT" | grep -q "No APK" && ! grep -q "^adb install" "$LOG"; then
+  pass "$name"
+else
+  fail "$name" "status $STATUS; output: $OUTPUT"
 fi
 teardown
 

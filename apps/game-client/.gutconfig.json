@@ -1,5 +1,5 @@
 {
-  "dirs": ["res://tests/FR-00005/"],
+  "dirs": ["res://tests/FR-00005/", "res://tests/FR-00006/"],
   "prefix": "test_",
   "suffix": ".gd",
   "include_subdirs": true,

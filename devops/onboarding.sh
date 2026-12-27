@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# FR-00000 onboarding check, extended by FR-00001, FR-00002, FR-00003, and
-# FR-00005.
+# FR-00000 onboarding check, extended by FR-00001, FR-00002, FR-00003,
+# FR-00005, and FR-00006.
 #
 # Checks that this machine has the packages and access needed to run
 # Terraform, build and test the Workers, deploy Content Studio, and build the
@@ -33,6 +33,8 @@ readonly GODOT_DIR="$HOME/.local/opt/godot/$GODOT_VERSION"
 readonly GODOT_LINK="$HOME/.local/bin/godot"
 readonly GODOT_TEMPLATES="$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
 readonly JDK_MAJOR="17"
+# FR-00006: the dev upload key and the SHA-1 registered with Google.
+readonly DEV_UPLOAD_KEY="$HOME/.local/share/godot/keystores/debug.keystore"
 readonly ANDROID_SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
 readonly ANDROID_PLATFORM="android-36"
 readonly ANDROID_BUILD_TOOLS="36.0.0"
@@ -62,6 +64,7 @@ script_dir="${BASH_SOURCE[0]%/*}"
 [ "$script_dir" = "${BASH_SOURCE[0]}" ] && script_dir="."
 REPO_ROOT="$(cd "$script_dir/.." && pwd)"
 readonly GUIDE="$REPO_ROOT/doc/howto-cloudflare-setup.md"
+readonly DEV_UPLOAD_KEY_SHA1_FILE="$REPO_ROOT/apps/game-client/dev-upload-key.sha1"
 
 case "${1:-}" in
   --guided) guided=true ;;
@@ -478,8 +481,10 @@ fix_godot() {
 }
 
 check_godot_templates() {
-  if [ -f "$GODOT_TEMPLATES/android_debug.apk" ]; then
-    MSG="Godot's Android export templates for $GODOT_VERSION are installed"
+  # FR-00006: the Gradle build also needs the Android build template
+  # (android_source.zip), which the same download provides.
+  if [ -f "$GODOT_TEMPLATES/android_debug.apk" ] && [ -f "$GODOT_TEMPLATES/android_source.zip" ]; then
+    MSG="Godot's Android export templates and build template for $GODOT_VERSION are installed"
     return 0
   fi
   MSG="Godot's Android export templates for $GODOT_VERSION are not installed"
@@ -571,6 +576,38 @@ fix_android_sdk() {
   mkdir -p "$ANDROID_SDK" &&
     "$sdkmanager" --sdk_root="$ANDROID_SDK" --licenses &&
     "$sdkmanager" --sdk_root="$ANDROID_SDK" "platform-tools" "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS"
+}
+
+# FR-00006: the dev upload key. Google's Android OAuth client for Play Games
+# is tied to its SHA-1, so it is restored from the owner's backup, never made
+# again. keytool reads Godot's public debug password from the environment.
+check_dev_upload_key() {
+  local expected actual
+  expected="$(tr -d '[:space:]' <"$DEV_UPLOAD_KEY_SHA1_FILE" 2>/dev/null)"
+  if [ ! -f "$DEV_UPLOAD_KEY" ]; then
+    MSG="the dev upload key is missing ($DEV_UPLOAD_KEY)"
+    HINT="copy the dev upload key from your backup to $DEV_UPLOAD_KEY; a new key does not work with Play Games sign-in"
+    return 1
+  fi
+  if ! has keytool; then
+    MSG="the dev upload key cannot be checked: keytool (JDK $JDK_MAJOR) is not installed"
+    HINT="install JDK $JDK_MAJOR first"
+    return 1
+  fi
+  actual="$(DD_DEBUG_KEY_PASSWORD=android keytool -list -v -keystore "$DEV_UPLOAD_KEY" -alias androiddebugkey \
+    -storepass:env DD_DEBUG_KEY_PASSWORD 2>/dev/null | awk '$1 == "SHA1:" { print $2; exit }')"
+  if [ -n "$expected" ] && [ "$actual" = "$expected" ]; then
+    MSG="the dev upload key matches the registered SHA-1"
+    return 0
+  fi
+  MSG="$DEV_UPLOAD_KEY is not the registered dev upload key"
+  HINT="copy the dev upload key from your backup to $DEV_UPLOAD_KEY; its SHA-1 must be the one in apps/game-client/dev-upload-key.sha1"
+  return 1
+}
+
+fix_dev_upload_key() {
+  echo "      The dev upload key is restored by hand from your backup; nothing is changed here."
+  return 1
 }
 
 # --- Credential file and values ----------------------------------------------
@@ -823,6 +860,7 @@ run check_godot fix_godot
 run check_godot_templates fix_godot_templates
 run check_jdk fix_jdk
 run check_android_sdk fix_android_sdk
+run check_dev_upload_key fix_dev_upload_key
 run check_credential_file fix_credential_file
 for var in "${REQUIRED_VARS[@]}"; do
   run check_value fix_value "$var"

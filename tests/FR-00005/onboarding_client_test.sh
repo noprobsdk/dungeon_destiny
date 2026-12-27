@@ -63,6 +63,16 @@ install_fake_toolchain() {
   local sdk="$HOME/Android/Sdk"
   mkdir -p "$sdk/platform-tools" "$sdk/build-tools/36.0.0" "$sdk/platforms/android-36"
   touch "$sdk/platform-tools/adb" "$sdk/build-tools/36.0.0/apksigner"
+  # FR-00006: the Android build template, and the registered dev upload key
+  # with a keytool stand-in that prints its SHA-1.
+  touch "$HOME/.local/share/godot/export_templates/4.6.3.stable/android_source.zip"
+  mkdir -p "$HOME/.local/share/godot/keystores" "${FAKE_REPO:-$WORK/repo}/apps/game-client"
+  echo "keystore" >"$HOME/.local/share/godot/keystores/debug.keystore"
+  echo "A5:43:BB:99:C8:D4:B0:DC:52:EF:E0:BB:5A:A5:3C:F7:31:67:7D:FB" >"${FAKE_REPO:-$WORK/repo}/apps/game-client/dev-upload-key.sha1"
+  # The stand-in expands $* and FAKE_KEY_SHA1 when it runs, not here.
+  # shellcheck disable=SC2016
+  printf '#!/usr/bin/env bash\necho "keytool $*" >>"${CALLS:-/dev/null}"\necho "	 SHA1: ${FAKE_KEY_SHA1:-A5:43:BB:99:C8:D4:B0:DC:52:EF:E0:BB:5A:A5:3C:F7:31:67:7D:FB}"\n' >"$FAKEBIN/keytool"
+  chmod +x "$FAKEBIN/keytool"
 }
 
 run_check() {

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Historical: kept as the evidence of what this FR verified. Not part of the default run;
+# the current deployed checks are in tests/deployed/.
 # FR-00003 tests of the deployed Content Studio, run after every deploy.
 #
 # Each test is named after the FR-00003 Section 16 check it proves. They call

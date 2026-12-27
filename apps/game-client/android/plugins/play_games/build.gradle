@@ -1,0 +1,50 @@
+// FR-00006: builds the PlayGames Godot Android plugin as an AAR.
+//
+// It is built with the Gradle wrapper of Godot's Android build template, so
+// the Android Gradle plugin and Kotlin versions are those of Godot 4.6.3
+// (config.gradle), and it compiles against the template's own godot-lib,
+// which is not packed into the AAR. devops/game-client/build-apk.sh unpacks
+// the template into build/android-template/ and runs:
+//   build/android-template/gradlew -p android/plugins/play_games \
+//     -PgodotLib=build/android-template/libs/release/godot-lib.template_release.aar assembleRelease
+// The Play Games Services version must match DEPENDENCY in
+// addons/play_games/export_plugin.gd (checked by a test).
+plugins {
+    id 'com.android.library' version '8.6.1'
+    id 'org.jetbrains.kotlin.android' version '2.1.21'
+}
+
+// The godot-lib of the Android build template; build-apk.sh passes its path.
+def godotLib = file(findProperty("godotLib") ?: "../../build/libs/release/godot-lib.template_release.aar")
+
+android {
+    namespace 'com.dungeondestiny.playgames'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 24
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    compileOnly files(godotLib)
+    implementation 'com.google.android.gms:play-services-games-v2:22.1.0'
+}
+
+tasks.register('checkGodotLib') {
+    doLast {
+        if (!godotLib.exists()) {
+            throw new GradleException("Godot's Android build template is not installed: ${godotLib} is missing.")
+        }
+    }
+}
+preBuild.dependsOn checkGodotLib

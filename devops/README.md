@@ -146,6 +146,7 @@ are never committed.
 ```bash
 devops/game-client/build-apk.sh             # test and build
 devops/game-client/build-apk.sh --install   # also install on the connected phone
+devops/game-client/build-apk.sh --install-only   # install the APK already built, no build
 ```
 
 `--install` needs exactly one device that `adb devices` lists. WSL does not
@@ -205,6 +206,7 @@ Each line has these fields:
 | `durationMs` | Time spent; often `0`, because a Worker's clock only moves during I/O. |
 | `environment`, `versionId` | `dev` and the deployed Worker version. |
 | `platform`, `build`, `versionCheck` | Only when the app headers were sent: `android`, the build number, and `upToDate`, `updateAvailable`, `updateRequired`, or `invalidHeaders`. |
+| `accountId` | Only on calls made with a valid access token (FR-00006). `logs/tail.sh` shows its first 8 characters in the `account` column, as the app does. |
 
 The lines never contain IP addresses, other request headers, query strings,
 tokens, or personal data.
@@ -249,3 +251,57 @@ filtered by `requestId`, `path`, `status`, or `versionCheck`.
    error screen, or in `meta.requestId` of any response.
 2. Find the same `requestId` live with `wrangler tail`, or afterwards with
    `logs/tail.sh` or in the dashboard.
+
+## Loading the dev environment
+
+`env.sh` loads everything the dev tools need into the current shell: the
+credential file, pnpm on `PATH`, the R2 address and the Terraform variables.
+It then moves to the repository root and prints no values. It was added by
+[FR-00006](../delivery/FR/FR-00006-play-games-sign-in/README.md).
+
+```bash
+source /mnt/e/dungeon_destiny/devops/env.sh   # from anywhere
+source devops/env.sh                          # from the repository root
+```
+
+Source it; running it is refused.
+
+## Player D1 queries
+
+`db/player-query.sh` runs read-only queries against Player D1
+(`dd-dev-player`), like `db/query.sh` does for Content D1. Its named queries
+show account IDs shortened to 8 characters, as the app does, and never Play
+Games player IDs or token hashes, so their output can be shared. It was added
+by [FR-00006](../delivery/FR/FR-00006-play-games-sign-in/README.md).
+
+```bash
+devops/db/player-query.sh accounts         # sign-ins and active refresh tokens per account
+devops/db/player-query.sh sign-ins         # provider, account, latest sign-in
+devops/db/player-query.sh refresh-tokens   # active, replaced, revoked, hash length
+devops/db/player-query.sh migrations       # migrations not yet applied
+devops/db/player-query.sh tables
+devops/db/player-query.sh sql "SELECT COUNT(*) FROM accounts"   # check before sharing
+```
+
+`--local` reads the local database used by `wrangler dev`.
+
+## Player Identity server checks
+
+`player-identity/check-dev.sh` runs the read-only server checks of the
+FR-00006 test plan in one go: the last gateway log lines, `terraform plan`
+(which must report no changes), the Player D1 migrations, and the accounts,
+sign-ins and refresh tokens. It changes nothing and ends with a summary.
+
+```bash
+source devops/env.sh
+devops/player-identity/check-dev.sh          # 20 log lines
+devops/player-identity/check-dev.sh -n 50
+```
+
+Their tests use stand-ins and need no credentials or network:
+
+```bash
+tests/FR-00006/player_query_test.sh
+tests/FR-00006/dev_tools_test.sh
+tests/FR-00006/logs_tail_account_test.sh
+```

@@ -23,6 +23,12 @@ window/handheld/orientation=1
 [dungeon_destiny]
 
 gateway_url="https://dd-dev-gateway.hj-d8e.workers.dev"
+play_games/project_id="196464126023"
+play_games/web_client_id="196464126023-cejg44t76l52u2fu80m4on11o9bmqhuq.apps.googleusercontent.com"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/play_games/plugin.cfg")
 
 [rendering]
 

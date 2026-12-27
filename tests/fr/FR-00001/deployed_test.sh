@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Historical: kept as the evidence of what this FR verified. Not part of the default run;
+# the current deployed checks are in tests/deployed/.
 # FR-00001 deployed-environment tests for dd-dev-gateway.
 #
 # Each test is named after the FR-00001 Section 16 check it proves. They call
@@ -12,7 +14,7 @@
 
 set -u
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 URL="https://dd-dev-gateway.hj-d8e.workers.dev"
 CRED_FILE="$HOME/.config/dungeon-destiny/cloudflare.env"
 PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"

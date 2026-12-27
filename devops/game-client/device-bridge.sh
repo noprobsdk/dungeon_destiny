@@ -55,7 +55,7 @@ find_adb() {
       [ -n "$path" ] && { wslpath "$path"; return; }
     fi
     for candidate in /mnt/c/Users/*/AppData/Local/Android/platform-tools/adb.exe \
-      /mnt/c/Users/*/AppData/Local/Android/Sdk/platform-tools/adb.exe /mnt/c/platform-tools/adb.exe; do
+      /mnt/c/Users/*/AppData/Local/Android/Sdk/platform-tools/adb.exe /mnt/c/Users/*/Tools/platform-tools/adb.exe /mnt/c/platform-tools/adb.exe; do
       [ -x "$candidate" ] && { echo "$candidate"; return; }
     done
   fi

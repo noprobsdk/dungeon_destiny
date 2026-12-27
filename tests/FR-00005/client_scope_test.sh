@@ -27,8 +27,12 @@ fail() { failed=$((failed + 1)); echo "FAIL    $1"; [ -n "${2:-}" ] && echo "   
 block() { blocked=$((blocked + 1)); echo "BLOCKED $1"; echo "        $2"; }
 
 # Client files that belong to the project, not to GUT or Godot's cache.
+# FR-00006: nor to the generated, git-ignored output of the Gradle build:
+# Godot's Android build template, the plugin's Gradle build, and its AAR.
 client_files() {
-  find "$CLIENT" -type f -not -path "$CLIENT/addons/gut/*" -not -path "$CLIENT/.godot/*" -not -path "$CLIENT/build/*"
+  find "$CLIENT" -type f -not -path "$CLIENT/addons/gut/*" -not -path "$CLIENT/.godot/*" -not -path "$CLIENT/build/*" \
+    -not -path "$CLIENT/android/build/*" -not -path "$CLIENT/android/plugins/*/build/*" \
+    -not -path "$CLIENT/android/plugins/*/.gradle/*" -not -path "$CLIENT/addons/play_games/bin/*"
 }
 
 name="FR-00005: the client contains no image textures or 3D models"

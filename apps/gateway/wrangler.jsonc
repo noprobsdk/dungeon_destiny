@@ -26,7 +26,7 @@
         // Play Console is not a secret; until the project owner creates it,
         // sign-in answers SERVER_MISCONFIGURED. The key ID names the signing
         // key in every access token; change it when the key is replaced.
-        "GOOGLE_OAUTH_CLIENT_ID": "",
+        "GOOGLE_OAUTH_CLIENT_ID": "196464126023-cejg44t76l52u2fu80m4on11o9bmqhuq.apps.googleusercontent.com",
         "ACCESS_TOKEN_KEY_ID": "dev-1"
       },
       // FR-00006 (DD-021): the Ed25519 private key that signs access tokens,

@@ -54,3 +54,11 @@ temp/
 # Temporary documentation review files
 *.proposed.md
 *.full.diff
+
+# FR-00006: Gradle caches, the built Play Games plugin, Godot's Android build
+# template marker, and signing keys
+.gradle/
+apps/game-client/addons/play_games/bin/
+apps/game-client/android/.build_version
+*.keystore
+*.jks

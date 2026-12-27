@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Historical: kept as the evidence of what this FR verified. Not part of the default run;
+# the current deployed checks are in tests/deployed/.
 # FR-00005 deployed-environment tests for the version check on dd-dev-gateway
 # (DD-023). They call the deployed Worker over HTTPS and change nothing. The
 # dev thresholds are 1, so build 0 stands for an app that is too old. They are

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FR-00006: registers the PlayGames plugin with Godot, and keeps the app's
+  data, including the refresh token, out of cloud backup and device transfer
+  (Android 12 and later). The export preset turns off allowBackup for older
+  Android versions.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application android:dataExtractionRules="@xml/dd_data_extraction_rules">
+        <meta-data
+            android:name="org.godotengine.plugin.v2.PlayGames"
+            android:value="com.dungeondestiny.playgames.PlayGamesPlugin" />
+    </application>
+
+</manifest>

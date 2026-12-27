@@ -30,4 +30,16 @@ case "$("$GODOT_BIN" --headless --version 2>/dev/null)" in
 esac
 
 "$GODOT_BIN" --headless --path "$PROJECT" --import >/dev/null 2>&1
-"$GODOT_BIN" --headless --path "$PROJECT" -s addons/gut/gut_cmdln.gd -gconfig=res://.gutconfig.json
+
+# FR-00006: GUT exits 0 when a test script cannot be loaded, so a script with a
+# parse error would be skipped silently. Such a run counts as a failure.
+output="$(mktemp)"
+"$GODOT_BIN" --headless --path "$PROJECT" -s addons/gut/gut_cmdln.gd -gconfig=res://.gutconfig.json 2>&1 | tee "$output"
+status=${PIPESTATUS[0]}
+if grep -q -e "Failed to load script" -e "Parse Error" "$output"; then
+  echo
+  echo "FAIL    A test or game script could not be loaded (see the errors above)."
+  status=1
+fi
+rm -f "$output"
+exit "$status"

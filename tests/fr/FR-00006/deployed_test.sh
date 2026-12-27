@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Historical: kept as the evidence of what this FR verified. Not part of the default run;
+# the current deployed checks are in tests/deployed/.
 # FR-00006 deployed-environment tests for Player Identity on dd-dev-gateway
 # (DD-024). They call the deployed Worker over HTTPS with made-up values only,
 # so they create no Account and change nothing: Google refuses the made-up
