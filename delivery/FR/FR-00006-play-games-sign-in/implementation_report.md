@@ -31,6 +31,7 @@ shows them.
 | `tests/FR-00006/`, `apps/game-client/tests/FR-00006/` | The FR-00006 Vitest, shell, and GUT tests. |
 | `tests/deployed/` | General deployed suites: `gateway.sh`, `studio.sh`, run by `dev.sh` (deviation 6). |
 | `tests/fr/FR-00001/`, `FR-00003/`, `FR-00005/`, `FR-00006/` | The earlier per-FR deployed tests, moved here as history (deviation 6). |
+| `AGENTS.md`, `devops/README.md`, `tests/README.md` | `AGENTS.md` keeps only general agent rules and points to `devops/README.md` (Command reference) and the new `tests/README.md`, which hold every project command and test, including FR-00006's (deviation 8). |
 
 Final deployed state: `dd-dev-player` with Player D1 and migration
 `0000_accounts.sql` applied; `dd-dev-gateway` version `31541e8d` (tag
@@ -88,6 +89,13 @@ the tests were written (recorded in `doc/todo.md`):
    `devops/db/player-query.sh`, `devops/player-identity/check-dev.sh`, the
    `account` column in `devops/logs/tail.sh`, and `build-apk.sh
    --install-only`.
+8. **Commands in `devops/README.md` and `tests/README.md`, not `AGENTS.md`**
+   (approved by the owner on 2026-12-27). Section 14 says the test commands
+   are added to `AGENTS.md`. The owner decided that `AGENTS.md` holds no
+   project-specific content: every command, the earlier Feature Requests'
+   included, moved to `devops/README.md` and `tests/README.md`. `doc/` is not
+   updated backwards for this; documents that still name `AGENTS.md` or the
+   old deployed-test paths are left as they are.
 
 ## Findings during implementation
 
@@ -117,6 +125,8 @@ the tests were written (recorded in `doc/todo.md`):
 
 | Test | Result |
 |---|---|
+| `pnpm test` (all projects), owner's WSL | 287 passed |
+| `pnpm run typecheck`, owner's WSL | passed |
 | Vitest `gateway`, `gateway-identity`, `gateway-thresholds`, `gateway-misconfigured`, `player` | 167 passed |
 | Client GUT tests, headless | 107 passed |
 | `tests/FR-00006/build_apk_test.sh` | 7 passed |
@@ -351,12 +361,9 @@ set, or print the secrets.
 
 ## Open before In Review
 
-- The owner runs `pnpm test`, `pnpm run typecheck`, and
-  `devops/logs/tail.sh -n 6`, which now shows the `account` column.
-- The commands for the FR-00006 tests and tools in `AGENTS.md` (Section 14).
-- Doc references to the moved deployed tests (`AGENTS.md`,
-  `access-and-edge.md`, `delivery-pipeline.md`, this README).
-- Push `b62cb89`.
+None. `devops/logs/tail.sh -n 6` showed `/auth/sign-in` and `/me` with the
+account `43ba6062` and no token. The Feature Request is tracked in GitHub
+Issue #7.
 
 ## Limitations and follow-up work
 

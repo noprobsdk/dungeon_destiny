@@ -4,6 +4,275 @@ Scripts for setting up and checking the machines that run Dungeon Destiny's
 infrastructure tooling, and for deploying Workers that need values kept
 outside the repository.
 
+## Command reference
+
+Every command runs from the repository root. The section titles name the
+Feature Requests that added the commands. Commands that change live
+infrastructure, databases, secrets, or GitHub need the project owner's
+explicit approval; reading needs none. Tests are listed in
+[`tests/README.md`](../tests/README.md).
+
+### Terraform (FR-00000, FR-00001, FR-00003, FR-00004)
+
+Load the credentials, the R2 address, and the Terraform variables into the
+current shell, then run Terraform for the `dev` environment. Never print the
+credential values or the SuperAdmin email address, and do not set `TF_LOG`
+when output is shared.
+
+```bash
+source ~/.config/dungeon-destiny/cloudflare.env
+export AWS_ENDPOINT_URL_S3="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+export TF_VAR_cloudflare_account_id="$CLOUDFLARE_ACCOUNT_ID"
+export TF_VAR_studio_superadmin_email="$STUDIO_SUPERADMIN_EMAIL"
+terraform -chdir=infra/terraform/envs/dev init
+terraform -chdir=infra/terraform/envs/dev plan
+terraform -chdir=infra/terraform/envs/dev apply
+terraform fmt -recursive infra/terraform
+```
+
+`apply` changes real Cloudflare infrastructure and needs explicit approval.
+
+### Workers (FR-00001)
+
+The Workers use Node.js 24 and pnpm, pinned in `.node-version` and
+`package.json`. Install the dependencies, then test, type-check, and run the
+`gateway` Worker locally at `http://127.0.0.1:8787`.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm test
+pnpm run typecheck
+pnpm --filter @dungeon-destiny/gateway run dev
+```
+
+After changing `apps/gateway/wrangler.jsonc`, regenerate the Worker types:
+
+```bash
+pnpm --filter @dungeon-destiny/gateway run types
+```
+
+Deploy the `gateway` code to `dd-dev-gateway` with a `dev-YYYYMMDD-HHMMSS`
+tag. The Worker itself is created by Terraform. A deploy changes the live
+Worker and needs explicit approval.
+
+```bash
+source ~/.config/dungeon-destiny/cloudflare.env
+pnpm --filter @dungeon-destiny/gateway run deploy:dev
+```
+
+### Content Studio (FR-00003, FR-00004)
+
+Content Studio is the `studio-web` Worker (React pages and the Cloudflare
+Access token check) and the `studio-api` Worker (no public address, typed RPC).
+Terraform creates both Workers and the Access setup; after a change to the
+Access application, copy `terraform output -raw studio_web_access_aud` into
+`ACCESS_AUD` in `apps/studio-web/wrangler.jsonc`.
+
+After changing a Wrangler configuration, regenerate the Worker types:
+
+```bash
+pnpm --filter @dungeon-destiny/studio-api run types
+pnpm --filter @dungeon-destiny/studio-web run types
+```
+
+Deploy `studio-api` first, then `studio-web`. The `studio-api` deploy reads the
+SuperAdmin email address and the Cloudflare account ID from the credential
+file, refuses to run without them, and masks them in the output. Wrangler
+refuses the deploy when the `CF_ACCESS_GROUP_TOKEN` secret is missing; the
+owner stores it by hand (`doc/howto-cloudflare-setup.md`, step 13), and agents
+never read, set, or print it. A deploy changes live Workers and needs explicit
+approval.
+
+```bash
+source ~/.config/dungeon-destiny/cloudflare.env
+pnpm --filter @dungeon-destiny/studio-api run deploy:dev
+pnpm --filter @dungeon-destiny/studio-web run deploy:dev
+```
+
+### Content Studio sign-in (FR-00003, FR-00004)
+
+Signing in uses a one-time PIN sent to the owner's email. Agents cannot sign
+in; the owner checks sign-in by hand after a deploy that touches `studio-web`,
+Cloudflare Access, or the SuperAdmin.
+
+### Content D1 (FR-00004)
+
+Content D1 (`dd-dev-content`) is bound only to `studio-api`. Its schema is
+`apps/studio-api/src/db/schema.ts`; `drizzle-kit` generates the next numbered
+migration into `apps/studio-api/migrations/`, and Wrangler applies it. Follow
+`doc/08-technical/database-change-management.md`, and never edit a migration
+that has been applied to Cloudflare.
+
+```bash
+pnpm --filter @dungeon-destiny/studio-api exec drizzle-kit generate --name <name>
+pnpm --filter @dungeon-destiny/studio-api exec wrangler d1 migrations apply dd-dev-content --local --env dev
+```
+
+List and apply the migrations in Cloudflare. Apply them before deploying the
+`studio-api` code that needs them. Applying a migration to Cloudflare changes
+the live database and needs explicit approval; listing changes nothing.
+
+```bash
+source ~/.config/dungeon-destiny/cloudflare.env
+pnpm --filter @dungeon-destiny/studio-api exec wrangler d1 migrations list dd-dev-content --remote --env dev
+pnpm --filter @dungeon-destiny/studio-api exec wrangler d1 migrations apply dd-dev-content --remote --env dev
+```
+
+Read Content D1 with `devops/db/query.sh`. It never writes, reads Cloudflare
+by default and the local database with `--local`, and runs a named query or
+one `SELECT` statement. Named queries leave out email addresses; do not share
+output that contains them. Running it needs no approval.
+
+```bash
+source ~/.config/dungeon-destiny/cloudflare.env
+devops/db/query.sh users
+devops/db/query.sh --local tables
+devops/db/query.sh sql "SELECT name, area FROM permissions"
+```
+
+The named queries are `tables`, `users`, `roles`, `permissions`, `audit`, and
+`migrations`; `devops/db/query.sh` without a query prints its usage.
+
+### Player Identity (FR-00006)
+
+Player Identity is in the `gateway` (`/auth/sign-in`, `/auth/refresh`,
+`/me`); Accounts, sign-ins, and hashed refresh tokens are in Player D1
+(`dd-dev-player`), bound only to the `player` Worker. The Google setup and the
+full deployment steps are in
+`delivery/FR/FR-00006-play-games-sign-in/implementation_report.md`.
+
+After changing a Wrangler configuration, regenerate the Worker types:
+
+```bash
+pnpm --filter @dungeon-destiny/player run types
+pnpm --filter @dungeon-destiny/gateway run types
+```
+
+Player D1's schema is `apps/player/src/db/schema.ts`. Follow
+`doc/08-technical/database-change-management.md`; never edit a migration that
+has been applied to Cloudflare.
+
+```bash
+pnpm --filter @dungeon-destiny/player exec drizzle-kit generate --name <name>
+pnpm --filter @dungeon-destiny/player exec wrangler d1 migrations apply PLAYER_D1 --local --env dev
+```
+
+Deploy order: Player D1 migrations, then `player`, then `gateway`. Applying a
+migration to Cloudflare and each deploy change live state and need explicit
+approval.
+
+```bash
+source devops/env.sh
+pnpm --filter @dungeon-destiny/player exec wrangler d1 migrations apply PLAYER_D1 --remote --env dev
+pnpm --filter @dungeon-destiny/player run deploy:dev
+pnpm --filter @dungeon-destiny/gateway run deploy:dev
+```
+
+The `gateway` needs the secrets `GOOGLE_OAUTH_CLIENT_SECRET` and
+`ACCESS_TOKEN_SIGNING_KEY`; Wrangler refuses the deploy without them. Only the
+owner sets them (`wrangler secret put` and
+`devops/player-identity/new-signing-key.sh`); agents never read, set, or print
+them, or the Google client secret.
+
+Read Player D1 and check the deployed state. Both only read and need no
+approval. Named queries show account IDs shortened to 8 characters and never
+Play Games player IDs or token hashes; check `sql` output before sharing it.
+
+```bash
+source devops/env.sh
+devops/db/player-query.sh accounts
+devops/db/player-query.sh sign-ins
+devops/db/player-query.sh refresh-tokens
+devops/db/player-query.sh migrations
+devops/player-identity/check-dev.sh
+```
+
+### Game client (FR-00005)
+
+The Godot game client is in `apps/game-client/`. Godot 4.6.3, the Android
+SDK, and JDK 17 are in WSL, so run these commands there. Build the debug APK
+(it runs the client tests first), or build and install it on the one device
+that `adb devices` lists. WSL cannot reach USB, so `--install` uses Windows
+`adb.exe`; Game-client APK build, below, describes the setup. The APK and the debug
+keystore are never committed.
+
+```bash
+devops/game-client/build-apk.sh
+devops/game-client/build-apk.sh --install
+devops/game-client/build-apk.sh --install-only   # install the APK already built
+```
+
+Agents test on the device through the device bridge, which the owner starts
+in WSL and leaves running; requests and answers are files under
+`apps/game-client/build/device-bridge/` (Device bridge, below). The bridge never
+uninstalls, deletes, or changes device settings; the owner does those.
+
+```bash
+devops/game-client/device-bridge.sh
+```
+
+From Windows, install and start the APK directly:
+
+```bash
+adb install -r apps/game-client/build/dungeon-destiny-dev.apk
+adb shell monkey -p com.dungeondestiny.game.dev -c android.intent.category.LAUNCHER 1
+adb logcat -s godot:V DDPlayGames:V
+```
+
+Watch the `gateway` requests live while the app starts. Each log line has the
+same `requestId` as the app's log.
+
+```bash
+source ~/.config/dungeon-destiny/cloudflare.env
+pnpm --filter @dungeon-destiny/gateway exec wrangler tail --env dev --format pretty
+```
+
+Show the last `gateway` log lines kept in Workers Logs (`-n`, default 10, at
+most 100). It only reads, prints only the `gateway`'s own log fields, and
+needs no approval.
+
+```bash
+source ~/.config/dungeon-destiny/cloudflare.env
+devops/logs/tail.sh
+devops/logs/tail.sh -n 50
+```
+
+The app version thresholds and the update link are Wrangler variables in
+`apps/gateway/wrangler.jsonc` (DD-023). To test the update screens, deploy dev
+with a changed value, then deploy again without `--var` to go back to the
+committed values. `pnpm run deploy:dev -- --var …` ignores the `--var`, so use
+`exec`. Each deploy needs explicit approval, and raising
+`APP_MIN_BUILD_ANDROID` locks out older apps. A deploy takes a few seconds to
+reach every location.
+
+```bash
+source ~/.config/dungeon-destiny/cloudflare.env
+pnpm --filter @dungeon-destiny/gateway exec wrangler deploy --env dev --tag "dev-$(date -u +%Y%m%d-%H%M%S)" --var APP_RECOMMENDED_BUILD_ANDROID:2
+pnpm --filter @dungeon-destiny/gateway exec wrangler deploy --env dev --tag "dev-$(date -u +%Y%m%d-%H%M%S)"
+```
+
+### Before and after a deploy (FR-00003)
+
+Before every deploy, for any Feature Request, run the whole local test suite
+below, including `pnpm run test:e2e`, and stop if anything fails. After every
+deploy, run the deployed tests and check that `terraform plan` reports no
+changes. The deployed tests are `tests/deployed/dev.sh` (FR-00006); they
+describe the current deployed state and change nothing.
+
+### GitHub CLI (FR-00002)
+
+The GitHub CLI (`gh`) works with the issues and pull requests of
+`noprobsdk/dungeon_destiny`. The owner signs in once with `gh auth login`;
+agents never run it. Check the sign-in without printing the token:
+
+```bash
+gh auth status
+```
+
+Reading with `gh` needs no approval. Posting to GitHub is outward-facing and
+the repository is public: show every comment, issue, pull request, or status
+change to the owner and get approval before posting it.
+
 ## Onboarding script
 
 `onboarding.sh` checks that this machine has the packages and access needed to

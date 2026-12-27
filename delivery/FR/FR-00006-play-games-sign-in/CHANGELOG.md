@@ -2,6 +2,19 @@
 
 Approved changes to this Feature Request, newest first.
 
+## 2026-12-27: Moved to In Review
+
+- **Change:** Moved the status from `In Progress` to `In Review` and added
+  `implementation_report.md`.
+- **Reason:** Every check in Section 16 passed: the tests, `terraform plan`
+  with no changes, the Player D1 migrations, the deployed tests, the four
+  sign-in checks on the owner's Android tablet, the `accountId` in the
+  `gateway` log, and the read-only Player D1 query. The approved deviations
+  are recorded in the implementation report.
+- **Affected files:** `README.md`, `CHANGELOG.md`,
+  `implementation_report.md`, `../../README.md`.
+- **Verification:** The files match their approved proposals.
+
 ## 2026-11-12: Moved to In Progress
 
 - **Change:** Set the design baseline commit to `3c59f92` and moved the status
