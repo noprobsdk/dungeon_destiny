@@ -1,13 +1,15 @@
 # Access and edge services
 
 This page describes the standard response format, the public `gateway`
-endpoints with the app version check and request log, and the Cloudflare
-Access sign-in, staff users, and API of Content Studio that have been built.
+endpoints with the app version check, Player Identity, and the request log,
+and the Cloudflare Access sign-in, staff users, and API of Content Studio
+that have been built.
 
 Sources: [FR-00001: Worker dev workflow](../../../FR/FR-00001-worker-dev-workflow/README.md),
 [FR-00003: Worker access policy](../../../FR/FR-00003-worker-access-policy/README.md),
 [FR-00004: Content D1 and user model](../../../FR/FR-00004-content-d1-user-model/README.md),
-[FR-00005: Godot Android client skeleton](../../../FR/FR-00005-godot-android-client/README.md).
+[FR-00005: Godot Android client skeleton](../../../FR/FR-00005-godot-android-client/README.md),
+[FR-00006: Play Games sign-in](../../../FR/FR-00006-play-games-sign-in/README.md).
 
 ## Standard response format
 
@@ -44,24 +46,33 @@ Clients act on `code`, never on the message text. A code is added to
 | `INVALID_APP_HEADERS` | Missing or invalid `X-App-Platform` and `X-App-Build` headers (HTTP 400) |
 | `APP_UPDATE_REQUIRED` | A game-client build below the minimum supported build (HTTP 426) |
 | `SERVER_MISCONFIGURED` | The `gateway`'s version thresholds are missing or invalid (HTTP 500) |
+| `INVALID_REQUEST` | A sign-in or refresh body that is missing, not JSON, or has a wrong or unknown field or provider (HTTP 400) |
+| `SIGN_IN_FAILED` | Google refused the Play Games server auth code (HTTP 401) |
+| `INVALID_REFRESH_TOKEN` | A refresh token that is unknown, expired, replaced, or revoked (HTTP 401) |
+| `AUTH_REQUIRED` | A call that needs an Account without a valid access token (HTTP 401) |
+| `AUTH_EXPIRED` | An expired access token (HTTP 401) |
+| `SIGN_IN_UNAVAILABLE` | Google or the `player` Worker cannot be reached or answers with an error (HTTP 503) |
 
 ## gateway
 
 The `gateway` Worker, deployed as `dd-dev-gateway`, is the only Worker the game
-client calls. Its two public endpoints need no authentication and return no
-player, account, or secret data.
+client calls. `GET /health`, `GET /app/version`, `POST /auth/sign-in`, and
+`POST /auth/refresh` need no access token; `GET /me` needs one. No endpoint
+returns secret data.
 
 | Request | Response |
 |---|---|
 | `GET /health` | HTTP 200, `status` `"ok"`, `code` `null`, `data` `null`, service `gateway`, environment `dev`, and the deployed version |
 | `GET /app/version` with the app headers | HTTP 200 with the version check result in `data`, described below |
 | `GET /app/version` without valid app headers | HTTP 400, code `INVALID_APP_HEADERS` |
+| `POST /auth/sign-in`, `POST /auth/refresh`, `GET /me` | Player Identity, described below |
 | Another method on `/health` or `/app/version` | HTTP 405 with `Allow: GET`, `status` `"error"`, code `METHOD_NOT_ALLOWED` |
 | Another path | HTTP 404, `status` `"error"`, code `NOT_FOUND` |
 
 The code is in `apps/gateway/src/index.ts`, with the version check in
-`src/api-gateway/app-version.ts` and the request log in
-`src/api-gateway/request-log.ts`.
+`src/api-gateway/app-version.ts`, the request log in
+`src/api-gateway/request-log.ts`, and Player Identity in
+`src/player-identity/`.
 
 ### App version check
 
@@ -102,6 +113,58 @@ wrong value locks out players. A deploy takes a few seconds to reach every
 Cloudflare location, so for a few seconds after a threshold change a client
 can get answers from both the old and the new values.
 
+### Player Identity
+
+Player Identity signs players in with Google Play Games and gives them
+tokens (DD-024). The Accounts are kept by the `player` Worker in Player D1,
+described in [data services](data-services.md); the `gateway` calls it through
+the `PLAYER` service binding with typed RPC. All three endpoints use the
+standard response format and the app headers.
+
+| Endpoint | Needs | Answers |
+|---|---|---|
+| `POST /auth/sign-in` | `{ provider, serverAuthCode }`, provider `google_play_games` | `accountId`, `accessToken`, `accessTokenExpiresAt`, `refreshToken`, `refreshTokenExpiresAt`, and `created` (`true` for a new Account) |
+| `POST /auth/refresh` | `{ refreshToken }` | The same, with `created` `false` |
+| `GET /me` | `Authorization: Bearer <access token>` | `accountId`, `providers`, and `createdAt` |
+
+Sign-in: the game client gets a one-time server auth code from Play Games
+for the web OAuth client ID and sends it. The `gateway` exchanges it at
+Google's token endpoint (`oauth2.googleapis.com/token`) with the web client
+ID and secret, then reads the player's ID from the Play Games Services API
+(`games.googleapis.com/games/v1/players/me`). Google's answer, never the
+client, decides the player ID. The first sign-in with an unknown player ID
+creates the Account and its sign-in in one atomic operation; later sign-ins
+return the same Account.
+
+Tokens:
+
+| Token | Form | Lifetime | Kept |
+|---|---|---|---|
+| Access token | JWT signed with Ed25519 (`EdDSA` only), with only `sub` (the `account_id`), `iat`, `exp`, and `kid` | 15 minutes | Only in the client's memory |
+| Refresh token | 32 random bytes | 30 days, replaced on every use | In the client's private storage; Player D1 stores only its SHA-256 hash |
+
+The `gateway` checks the signature, `kid`, and `exp` of every access token
+and accepts only `EdDSA`. A replaced refresh token used again within 30
+seconds of its replacement is treated as a retry: the token issued for it is
+revoked and a new next token is issued. Used later, it revokes its whole
+chain. The lifetimes are constants in the `gateway` code.
+
+Configuration of `dd-dev-gateway`:
+
+| Name | Kind | Dev value |
+|---|---|---|
+| `GOOGLE_OAUTH_CLIENT_ID` | Wrangler variable | The web OAuth client ID of the Google Cloud project `dungeon-destiny` |
+| `ACCESS_TOKEN_KEY_ID` | Wrangler variable | `dev-1` |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | Secret, in `secrets.required` | Set by the project owner |
+| `ACCESS_TOKEN_SIGNING_KEY` | Secret, in `secrets.required`, the Ed25519 private key as a JWK | Set by the project owner with `devops/player-identity/new-signing-key.sh` |
+
+Only the `gateway` decides which Account a caller is; the client never sends
+an `account_id`. Tokens and server auth codes are never logged or returned in
+an error. The Google setup (the Play Games project, the OAuth consent screen
+in Testing with its test users, and the Android and web OAuth clients) is
+described in the FR-00006 implementation report. While the consent screen is
+in Testing, only its listed test users can sign in.
+
 ### Request log
 
 The `gateway` writes one JSON line for every request, kept in Workers Logs for
@@ -114,14 +177,17 @@ The `gateway` writes one JSON line for every request, kept in Workers Logs for
 | `method`, `path`, `status`, `code` | The request method, the path without the query string, the HTTP status, and the error code or `null` |
 | `durationMs`, `environment`, `versionId` | The time spent, the environment, and the deployed version ID |
 | `platform`, `build`, `versionCheck` | Only with the app headers: the platform, the build, and `upToDate`, `updateAvailable`, `updateRequired`, or `invalidHeaders` |
+| `accountId` | Only on a call with a valid access token and on a successful sign-in or refresh |
 
-The log never contains IP addresses, other request headers, query strings,
-tokens, or personal data. Workers Logs leaves out fields that are `null`, so
+`accountId` is the one personal value in the log (DD-024). The log never
+contains IP addresses, other request headers, query strings, tokens, server
+auth codes, Play Games player IDs, or Google's answers. Workers Logs leaves out fields that are `null`, so
 a stored line without an error has no `code`.
 
 The lines can be watched live with `wrangler tail`, read afterwards with
-`devops/logs/tail.sh` or in the Cloudflare dashboard, and matched with the
-game client's log by `requestId`, as described in `devops/README.md`.
+`devops/logs/tail.sh`, which shows the first 8 characters of `accountId`,
+or in the Cloudflare dashboard, and matched with the game client's log by
+`requestId`, as described in `devops/README.md`.
 
 ## Cloudflare Access
 
@@ -317,3 +383,16 @@ the deployed tests' requests were read back from Workers Logs with
 `devops/logs/tail.sh`. Both update screens were shown on a tablet by deploying
 dev with raised thresholds; the thresholds are back at `1`. The FR-00001 and
 FR-00003 deployed tests still pass.
+
+FR-00006, accepted on 2026-12-27. The Vitest tests in the Workers runtime, with
+a stand-in for Google, cover sign-in with a good code, a refused code, and
+Google down; invalid bodies and providers; the access token's algorithm,
+claims, and lifetime, and the refusal of a wrong signature, wrong `kid`,
+another algorithm, `none`, and an expired token; refresh, retry, and reuse;
+`GET /me` with and without a token; and a request log with `accountId` and
+none of the forbidden values. Against Cloudflare, `tests/deployed/gateway.sh`
+checks the Player Identity answers without a valid sign-in. On the project
+owner's Android tablet, a fresh install, a restart, a reinstall, and the
+sign-in button all reached the same Account; `devops/logs/tail.sh` showed the
+sign-in, refresh, and `/me` calls with the shortened `accountId` and no
+token.

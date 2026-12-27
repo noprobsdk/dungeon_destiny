@@ -9,7 +9,8 @@ Sources: [FR-00000: Terraform setup](../../FR/FR-00000-terraform-setup/README.md
 [FR-00002: GitHub CLI onboarding](../../FR/FR-00002-github-cli-onboarding/README.md),
 [FR-00003: Worker access policy](../../FR/FR-00003-worker-access-policy/README.md),
 [FR-00004: Content D1 and user model](../../FR/FR-00004-content-d1-user-model/README.md),
-[FR-00005: Godot Android client skeleton](../../FR/FR-00005-godot-android-client/README.md).
+[FR-00005: Godot Android client skeleton](../../FR/FR-00005-godot-android-client/README.md),
+[FR-00006: Play Games sign-in](../../FR/FR-00006-play-games-sign-in/README.md).
 
 ## Script
 
@@ -19,6 +20,7 @@ Sources: [FR-00000: Terraform setup](../../FR/FR-00000-terraform-setup/README.md
 | How to run it | `devops/README.md` |
 | Manual setup steps | `doc/howto-cloudflare-setup.md` |
 | Credential file | `~/.config/dungeon-destiny/cloudflare.env`, mode `600` in a mode `700` folder |
+| Loading the environment | `source devops/env.sh` loads the credential file, puts pnpm on the `PATH`, and sets the R2 address and the Terraform variables, without printing any value |
 
 ## Checks
 
@@ -32,9 +34,15 @@ Every check runs and is reported as passed, failed, or skipped:
   and the project dependencies are installed;
 - Playwright's Chromium, used by the end-to-end tests, is installed;
 - for the game client: Godot `4.6.3`, linked as `~/.local/bin/godot` (or
-  given by `$GODOT`), Godot's Android export templates for `4.6.3`, JDK 17,
-  and the Android SDK in `~/Android/Sdk` (or `$ANDROID_HOME`) with
-  platform-tools, `android-36`, and build tools `36.0.0` are installed;
+  given by `$GODOT`), Godot's Android export templates and Android build
+  template (`android_source.zip`) for `4.6.3`, JDK 17, and the Android SDK in
+  `~/Android/Sdk` (or `$ANDROID_HOME`) with platform-tools, `android-36`, and
+  build tools `36.0.0` are installed;
+- the dev upload key, Godot's Android debug keystore in
+  `~/.local/share/godot/keystores/debug.keystore`, exists and its SHA-1 is the
+  one in `apps/game-client/dev-upload-key.sha1`, which is registered with
+  Google for Play Games sign-in; `keytool` reads Godot's public debug
+  password from the environment;
 - the credential file exists and only its owner can read it;
 - the credential file sets `CLOUDFLARE_EMAIL`, `CLOUDFLARE_API_KEY`,
   `CLOUDFLARE_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and
@@ -48,9 +56,16 @@ Every check runs and is reported as passed, failed, or skipped:
 The script exits with status 1 when any check fails and 0 when all pass. It
 can be run again at any time.
 
+The dev upload key is never made again: when it is missing or another key is
+in its place, the script says to restore it from the owner's backup, in both
+modes, and changes nothing, because a new key does not work with Play Games
+sign-in.
+
 The Cloudflare API token for the Content Studio Access group is not checked:
 it is not in the credential file but stored only as a Worker secret. Creating,
-storing, and rotating it is step 13 of `doc/howto-cloudflare-setup.md`.
+storing, and rotating it is step 13 of `doc/howto-cloudflare-setup.md`. The
+`gateway` secrets `GOOGLE_OAUTH_CLIENT_SECRET` and `ACCESS_TOKEN_SIGNING_KEY`
+are not checked either; they are Worker secrets set by the project owner.
 
 ## Modes
 
@@ -140,6 +155,13 @@ FR-00005, accepted on 2026-11-10. On the owner's machine,
 passed. The 6 tests in `tests/FR-00005/onboarding_client_test.sh` pass. The
 FR-00000 to FR-00003 onboarding tests give the script a stand-in game-client
 toolchain and still pass.
+
+FR-00006, accepted on 2026-12-27. The 5 tests in
+`tests/FR-00006/onboarding_key_test.sh` pass. They cover the registered dev
+upload key, a missing key, a key with another SHA-1, that guided mode never
+makes a new key, and a missing Android build template. The FR-00005 onboarding
+tests still pass. `tests/FR-00006/dev_tools_test.sh` checks that
+`devops/env.sh` loads the environment without printing any value.
 
 The tests use stand-in programs and temporary credential files, so they need
 no network, no real credentials, and no GitHub account.

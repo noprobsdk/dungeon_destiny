@@ -2,6 +2,24 @@
 
 Approved changes to this Feature Request, newest first.
 
+## 2026-12-27: Documentation complete
+
+- **Change:** Published FR-00006 in `delivery/_as-built/`: Player Identity,
+  the tokens, and `accountId` in the request log in
+  `08-technical/service-architecture/access-and-edge.md`, Player D1 and its
+  query script in `data-services.md`, `dd-dev-player`, Player D1, and the
+  `gateway` secrets in `deployment-model.md`, the test projects, deploy order,
+  Play Games plugin, dev upload key, and bridge in `delivery-pipeline.md`,
+  the game client's Play Games sign-in in `frontends.md`, and the dev upload
+  key check and `devops/env.sh` in `08-technical/developer-onboarding.md`.
+  Moved the status to `Complete`.
+- **Reason:** Implementation, verification, and as-built documentation are
+  complete, and no decision is unresolved.
+- **Affected files:** `README.md`, `CHANGELOG.md`; the Feature Request list in
+  `delivery/README.md`; the as-built pages above with
+  `delivery/_as-built/README.md` and `CHANGELOG.md`.
+- **Verification:** All files match their approved proposals.
+
 ## 2026-12-27: Accepted, moved to Pending documentation
 
 - **Change:** The project owner accepted the implementation against the

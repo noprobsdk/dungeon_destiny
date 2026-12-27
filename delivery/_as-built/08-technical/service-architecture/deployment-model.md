@@ -7,7 +7,8 @@ Sources: [FR-00000: Terraform setup](../../../FR/FR-00000-terraform-setup/README
 [FR-00001: Worker dev workflow](../../../FR/FR-00001-worker-dev-workflow/README.md),
 [FR-00003: Worker access policy](../../../FR/FR-00003-worker-access-policy/README.md),
 [FR-00004: Content D1 and user model](../../../FR/FR-00004-content-d1-user-model/README.md),
-[FR-00005: Godot Android client skeleton](../../../FR/FR-00005-godot-android-client/README.md).
+[FR-00005: Godot Android client skeleton](../../../FR/FR-00005-godot-android-client/README.md),
+[FR-00006: Play Games sign-in](../../../FR/FR-00006-play-games-sign-in/README.md).
 
 ## Infrastructure management
 
@@ -45,6 +46,7 @@ State is never stored in the repository. `.gitignore` excludes
 | `dd-dev-gateway` | `apps/gateway/` | `cloudflare_worker.gateway` in `workers.tf` | `workers.dev` address enabled; preview URLs disabled |
 | `dd-dev-studio-api` | `apps/studio-api/` | `cloudflare_worker.studio_api` in `studio.tf` | No `workers.dev` address; preview URLs disabled |
 | `dd-dev-studio-web` | `apps/studio-web/` | `cloudflare_worker.studio_web` in `studio.tf` | `workers.dev` address enabled, behind Cloudflare Access; preview URLs disabled |
+| `dd-dev-player` | `apps/player/` | `cloudflare_worker.player` in `player.tf` | No `workers.dev` address; preview URLs disabled; only `dd-dev-gateway` calls it |
 
 Terraform owns each Worker resource, its `workers.dev` settings, and the tags
 Wrangler sets on deploy (`cf:environment=dev` and `cf:service=` followed by the
@@ -52,17 +54,28 @@ Worker's service name, such as `gateway`), so the two tools do not undo each
 other. Wrangler uploads the code versions, as described in the [delivery
 pipeline](delivery-pipeline.md).
 
-`dd-dev-gateway` has only the `CF_VERSION_METADATA` binding. Its variables
-are `ENVIRONMENT` and the app version settings `APP_MIN_BUILD_ANDROID`,
-`APP_RECOMMENDED_BUILD_ANDROID`, and `APP_UPDATE_URL_ANDROID`, set in
-`apps/gateway/wrangler.jsonc`; Terraform does not manage them. It has no D1,
-R2, Durable Object, Queue, or service bindings, and no custom domain. Its
+`dd-dev-gateway` has the `CF_VERSION_METADATA` binding and the `PLAYER`
+service binding to `dd-dev-player`. Its variables are `ENVIRONMENT`, the app
+version settings `APP_MIN_BUILD_ANDROID`, `APP_RECOMMENDED_BUILD_ANDROID`, and
+`APP_UPDATE_URL_ANDROID`, and the Player Identity settings
+`GOOGLE_OAUTH_CLIENT_ID` and `ACCESS_TOKEN_KEY_ID`, set in
+`apps/gateway/wrangler.jsonc`; Terraform does not manage them. Its required
+secrets are `GOOGLE_OAUTH_CLIENT_SECRET` and `ACCESS_TOKEN_SIGNING_KEY`, set by
+the project owner, so Wrangler refuses a deploy while either is missing. It
+has no D1, R2, Durable Object, or Queue bindings, and no custom domain. Its
 endpoints are described in [Access and edge services](access-and-edge.md).
+
+`dd-dev-player` has the `CF_VERSION_METADATA` binding and `PLAYER_D1`, the
+Player D1 database `dd-dev-player`, and the variable `ENVIRONMENT`. It has no
+secrets and no public address. Its RPC methods and Player D1 are described in
+[Data services](data-services.md).
 
 Workers Logs is turned on for `dd-dev-gateway`, so its request log is kept and
 can be searched. The setting is declared in Terraform, as `observability` on
 `cloudflare_worker.gateway` in `workers.tf`, and in `wrangler.jsonc`, so
-neither tool undoes the other. The other Workers do not have it.
+neither tool undoes the other. `dd-dev-player` has it too, declared the same
+way in `player.tf`, for its error lines, which never contain Account data. The
+Content Studio Workers do not have it.
 
 The Content Studio Workers have these bindings, variables, and secrets.
 Neither has an R2, Durable Object, or Queue binding, or a custom domain.
@@ -106,6 +119,18 @@ Terraform creates the Content D1 database in `studio.tf`:
 Wrangler applies the migrations. The tables, migrations, and query script are
 described in [Data services](data-services.md).
 
+## Player D1
+
+Terraform creates the Player D1 database in `player.tf`:
+
+| Resource | Purpose |
+|---|---|
+| `cloudflare_d1_database.player` | `dd-dev-player`, with `jurisdiction = "eu"`, which cannot be changed later, and read replication disabled |
+| Output `player_d1_id` | The database ID, copied into the `PLAYER_D1` binding in `apps/player/wrangler.jsonc` |
+
+Wrangler applies the migrations. The tables, migrations, and query script are
+described in [Data services](data-services.md).
+
 ## Access and credentials
 
 Terraform is run only by the project owner, from WSL.
@@ -130,13 +155,19 @@ Terraform is run only by the project owner, from WSL.
 - The Cloudflare API token for the Access group is not in the credential
   file. It is stored only as the `CF_ACCESS_GROUP_TOKEN` Worker secret, as
   described in [Access and edge services](access-and-edge.md).
+- The `gateway` secrets `GOOGLE_OAUTH_CLIENT_SECRET` and
+  `ACCESS_TOKEN_SIGNING_KEY` are not in the credential file. The project
+  owner stores them as Worker secrets; the signing key is made and stored by
+  `devops/player-identity/new-signing-key.sh` without being shown.
 - The values are kept in `~/.config/dungeon-destiny/cloudflare.env`, readable
-  only by its owner, and loaded into the shell before Terraform runs.
+  only by its owner, and loaded into the shell before Terraform runs, with
+  `source devops/env.sh`, which also sets the R2 address and the Terraform
+  variables.
 
 Credential values never appear in tracked files, Terraform files, state, or
 evidence. `TF_LOG` is not used for evidence, because it can expose
-credentials. The setup and run commands are in `AGENTS.md`; the manual setup
-steps are in `doc/howto-cloudflare-setup.md`.
+credentials. The setup and run commands are in `devops/README.md`; the manual
+setup steps are in `doc/howto-cloudflare-setup.md`.
 
 ## Verification
 
@@ -171,6 +202,12 @@ FR-00005, accepted on 2026-11-10. Terraform turned on Workers Logs for
 including the deploys that raised and restored the app version thresholds,
 `plan` reported no changes.
 
+FR-00006, accepted on 2026-12-27. Terraform created `dd-dev-player` and
+Player D1, adding two resources. The migration `0000_accounts.sql` was applied
+to Player D1, `player` and then `gateway` were deployed, and the project owner
+set both `gateway` secrets. After each deploy, `plan` reported no changes;
+`devops/player-identity/check-dev.sh` repeats that check.
+
 The tests are in `tests/FR-00000/terraform_test.sh`, which applies only when
 `plan` reports no changes, `tests/FR-00001/terraform_worker_test.sh`,
 `tests/FR-00003/terraform_access_test.sh`, and
@@ -185,3 +222,8 @@ binding on `studio-api` only and the ID output, the Access group, a policy
 that allows only the SuperAdmin and the group, `CF_ACCESS_GROUP_TOKEN` as a
 required secret, that no email address, token, or account ID is written in
 the Terraform or Wrangler files, and that `fmt` and `validate` pass.
+`tests/FR-00006/config_test.sh` checks `player.tf` and the Wrangler
+configurations of `player` and `gateway`: the Worker without a public
+address, Player D1 with EU jurisdiction bound to `player` only, the `PLAYER`
+binding, both secrets in `secrets.required`, and no secret value in the
+repository, and that `fmt` and `validate` pass.

@@ -1,6 +1,6 @@
 # FR-00006: Play Games sign-in
 
-- **Status:** Pending documentation
+- **Status:** Complete
 - **Sprint:** Not used. The project has one developer, so sprints are not used.
 - **Type:** Implementation
 - **Tracking:** [GitHub Issue #7](https://github.com/noprobsdk/dungeon_destiny/issues/7)

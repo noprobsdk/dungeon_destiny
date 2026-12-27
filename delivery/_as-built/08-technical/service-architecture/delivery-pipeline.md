@@ -6,7 +6,8 @@ built, tested, and deployed.
 Sources: [FR-00001: Worker dev workflow](../../../FR/FR-00001-worker-dev-workflow/README.md),
 [FR-00003: Worker access policy](../../../FR/FR-00003-worker-access-policy/README.md),
 [FR-00004: Content D1 and user model](../../../FR/FR-00004-content-d1-user-model/README.md),
-[FR-00005: Godot Android client skeleton](../../../FR/FR-00005-godot-android-client/README.md).
+[FR-00005: Godot Android client skeleton](../../../FR/FR-00005-godot-android-client/README.md),
+[FR-00006: Play Games sign-in](../../../FR/FR-00006-play-games-sign-in/README.md).
 
 ## Workspace
 
@@ -20,8 +21,9 @@ Sources: [FR-00001: Worker dev workflow](../../../FR/FR-00001-worker-dev-workflo
 
 | Package | Location | Contents |
 |---|---|---|
-| `@dungeon-destiny/contracts` | `packages/contracts/` | The standard response type, the shared error codes, the permission list, the Content Studio types and Zod schemas, including `StudioApiRpc`, and the app version check types |
+| `@dungeon-destiny/contracts` | `packages/contracts/` | The standard response type, the shared error codes, the permission list, the Content Studio types and Zod schemas, including `StudioApiRpc`, the app version check types, and the Player Identity endpoint and `player` RPC types |
 | `@dungeon-destiny/gateway` | `apps/gateway/` | The `gateway` Worker, its Wrangler configuration, generated types, and the `deploy:dev` script |
+| `@dungeon-destiny/player` | `apps/player/` | The `player` Worker, its Wrangler and drizzle-kit configuration, the Player D1 schema and migrations, generated types, and the `deploy:dev` script |
 | `@dungeon-destiny/studio-api` | `apps/studio-api/` | The `studio-api` Worker, its Wrangler and drizzle-kit configuration, the Content D1 schema and migrations, generated types, and the `deploy:dev` script |
 | `@dungeon-destiny/studio-web` | `apps/studio-web/` | The `studio-web` Worker and the Content Studio pages, its Wrangler and Vite configuration, generated types, and the `build`, `dev`, and `deploy:dev` scripts |
 
@@ -31,14 +33,16 @@ FR-00003 added these exact pins: React and `react-dom` `19.3.0`, Vite
 `7.0.1`, jsdom `30.1.2`, and Playwright `1.64.0`. FR-00004 added Mantine
 `9.7.1` (`@mantine/core`, `form`, `hooks`, `modals`, and `notifications`),
 React Router `8.4.0`, TanStack Query `5.104.1`, Zod `4.6.5`, Drizzle ORM
-`0.45.4`, and drizzle-kit `0.31.11`.
+`0.45.4`, and drizzle-kit `0.31.11`. FR-00006 added no new npm packages;
+`player` uses the same Drizzle ORM and drizzle-kit, and the `gateway` uses
+`jose` and Zod.
 
 ## Worker configuration
 
 Each Worker has a `wrangler.jsonc` with an `env.dev` block that names the
 deployed Worker, such as `dd-dev-gateway`. The `workers.dev` setting matches
 the Terraform resource: enabled for `gateway` and `studio-web`, disabled for
-`studio-api`. Preview URLs are disabled for every Worker. The compatibility
+`studio-api` and `player`. Preview URLs are disabled for every Worker. The compatibility
 date is `2026-10-07`, without `nodejs_compat`. After changing a
 `wrangler.jsonc`, the Worker types are regenerated with Wrangler, for the
 Content Studio Workers with each package's `types` script.
@@ -52,13 +56,18 @@ Content Studio Workers with each package's `types` script.
   tests in the Workers runtime, configured in `vitest.config.ts` with each
   Worker's `dev` environment.
 - `vitest.config.ts` has one Vitest project per Worker, `gateway`,
-  `studio-api`, and `studio-web`; two more `gateway` projects,
+  `studio-api`, `studio-web`, and `player`; a `gateway-identity` project runs
+  Player Identity with a local Player D1, a stand-in for Google, and a signing
+  key the tests generate; two more `gateway` projects,
   `gateway-thresholds` and `gateway-misconfigured`, run the version check
   with raised and with invalid thresholds; and one project, `studio-ui`,
   runs the Content Studio page tests in jsdom with React Testing Library.
   Each Worker is tested on its own: `studio-api` with a test SuperAdmin
-  email address and a local Content D1 with every migration applied, and
-  `studio-web` with a stand-in `studio-api`. The Workers-runtime projects
+  email address and a local Content D1 with every migration applied,
+  `player` with a local Player D1 with every migration applied, and
+  `studio-web` with a stand-in `studio-api`. The secrets are test values
+  passed by the tests; Wrangler's warning about missing required secrets in
+  the test runs is expected. The Workers-runtime projects
   have a 30-second test timeout, because the first request starts the
   Worker, which is slow from the repository on a Windows drive.
 - `pnpm run test:e2e` runs both Content Studio Workers locally as two
@@ -71,10 +80,17 @@ Content Studio Workers with each package's `types` script.
 - Vitest tests are named `tests/FR-<number>/*.test.ts`; FR-00003 and
   FR-00004 keep them in subfolders, `api/`, `web/`, `ui/`, and `e2e/`. Page tests end in
   `.test.tsx` and end-to-end tests in `.e2e.ts`. Shell tests are named
-  `tests/FR-<number>/*_test.sh`.
+  `tests/FR-<number>/*_test.sh`. FR-00006 keeps its Vitest tests in
+  `gateway/` and `player/` subfolders.
+- Tests that do not belong to one Feature Request are kept by component:
+  `tests/deployed/` holds the deployed tests, run together by
+  `tests/deployed/dev.sh` after every deploy, and `tests/devops/` the tests
+  of the `devops/` tools. The earlier per-Feature Request deployed tests are
+  kept in `tests/fr/` as history and are not run by default.
+  `tests/README.md` lists every test and how to run it.
 - `pnpm test` runs the Vitest tests and `pnpm run typecheck` checks the types,
-  including the Content Studio pages and the FR-00003, FR-00004, and FR-00005
-  tests.
+  including the Content Studio pages, `player`, and the FR-00003, FR-00004,
+  FR-00005, and FR-00006 tests.
 - Tests that need Cloudflare access are recorded as blocked when the credential
   file is missing.
 
@@ -103,9 +119,20 @@ migration to Cloudflare needs the owner's approval, as described in
   been stored.
 - `studio-web`'s `deploy:dev` builds the pages with Vite, then deploys.
 
+Player Identity is deployed in this order: any new Player D1 migrations are
+applied to Cloudflare first, then `player`, then `gateway`, which calls
+`player` through its `PLAYER` binding. Before the first `gateway` deploy with
+Player Identity, the project owner stores `GOOGLE_OAUTH_CLIENT_SECRET` with
+`wrangler secret put` and `ACCESS_TOKEN_SIGNING_KEY` with
+`devops/player-identity/new-signing-key.sh`; Wrangler refuses the deploy
+while either is missing. A deploy takes a few seconds to reach every
+location, so the deployed tests run about 30 seconds after it.
+
 Before every deploy, the whole local test suite runs, including
 `pnpm run test:e2e`, and the deploy stops if anything fails. After every
-deploy, the deployed tests run and `terraform plan` must report no changes.
+deploy, `tests/deployed/dev.sh` runs and `terraform plan` must report no
+changes; `devops/player-identity/check-dev.sh` runs the read-only server
+checks of Player Identity in one go.
 The owner checks the one-time PIN sign-in by hand after a deploy that touches
 `studio-web`, Cloudflare Access, or the SuperAdmin.
 
@@ -118,7 +145,9 @@ to the committed values. `pnpm run deploy:dev -- --var …` passes a literal
 the owner's approval.
 
 Deployments are manual. There is no deployment automation, such as GitHub
-Actions. The commands are in `AGENTS.md`.
+Actions. The commands are in `devops/README.md`, and the full Player
+Identity deployment and Google setup steps in the FR-00006 implementation
+report.
 
 ## Game client build
 
@@ -130,12 +159,13 @@ script installs.
 | Item | Value |
 |---|---|
 | Test framework | GUT `9.6.1`, committed with its licence in `apps/game-client/addons/gut/` |
-| Client tests | `apps/game-client/tests/FR-00005/`, run headless by `tests/FR-00005/client_test.sh` with stubbed HTTP |
+| Client tests | `apps/game-client/tests/FR-00005/` and `FR-00006/`, run headless by `tests/FR-00005/client_test.sh` with stubbed HTTP and a stubbed Play Games plugin |
 | Screen test | `tests/FR-00005/screens_test.sh` renders every loading-screen state at phone, tall phone, and tablet sizes under Xvfb, saves screenshots in `apps/game-client/build/screens/`, and fails when a text or button lies outside the window |
-| Build | `devops/game-client/build-apk.sh` runs the client tests and exports the "Android (dev)" preset to `apps/game-client/build/dungeon-destiny-dev.apk` |
-| Signing | Godot's default Android debug keystore in `~/.local/share/godot/keystores/`, created by the build script when missing |
-| Install | `devops/game-client/build-apk.sh --install` installs on the one device that `adb devices` lists; because WSL cannot reach USB devices, it uses Windows `adb.exe` |
-| Device bridge | `devops/game-client/device-bridge.sh` runs a fixed set of device requests, such as install, start, screenshot, and tap, for a shell that cannot reach USB, and never passes a request to a shell |
+| Build | `devops/game-client/build-apk.sh` runs the client tests and exports the "Android (dev)" preset to `apps/game-client/build/dungeon-destiny-dev.apk`, with the Gradle build and Godot's Android build template |
+| Play Games plugin | Our Kotlin plugin in `apps/game-client/android/plugins/play_games/`, with `play-services-games-v2` `22.1.0`, added to the export with the Play Games `APP_ID` by the export plugin in `apps/game-client/addons/play_games/`; the app is excluded from Android backup and device transfer |
+| Signing | The dev upload key, Godot's Android debug keystore in `~/.local/share/godot/keystores/`, registered with Google. The build no longer creates a key: it stops when the key is missing or its SHA-1 differs from `apps/game-client/dev-upload-key.sha1` |
+| Install | `devops/game-client/build-apk.sh --install` installs on the one device that `adb devices` lists, and `--install-only` installs the APK already built; because WSL cannot reach USB devices, it uses Windows `adb.exe` |
+| Bridge | `devops/bridge.sh`, started by the owner in WSL, runs a fixed set of requests for a shell that cannot reach USB or WSL: device requests, such as install, start, screenshot, and tap; read-only WSL requests, such as tests and logs; and, after the owner's approval, `push` and GitHub issue comments. It never passes a request to a shell. It replaces `devops/game-client/device-bridge.sh` |
 
 The APK, the keystore, Godot's `.godot/` cache, and `build/` are never
 committed. Release builds, Play Store signing, and iOS are not built yet.
@@ -188,3 +218,15 @@ with Windows `adb.exe`. The first threshold deploy used
 `deploy:dev -- --var` and so redeployed the committed values unchanged; the
 later ones used `exec`. After the last deploy, the deployed tests passed and
 `terraform plan` reported no changes.
+
+FR-00006, accepted on 2026-12-27. `pnpm test` passed 287 tests, including the
+`player` and `gateway-identity` projects, and `pnpm run typecheck` passed.
+The client tests passed 107 headless. The FR-00006 shell tests pass:
+`build_apk_test.sh` 7, `config_test.sh` 8 with 1 blocked without
+credentials, `signing_key_test.sh` 7, `onboarding_key_test.sh` 5,
+`player_query_test.sh` 13, `dev_tools_test.sh` 6, and
+`logs_tail_account_test.sh` 4; `tests/FR-00005/build_apk_test.sh` passed 19
+and `tests/devops/bridge_test.sh` 9. Against dev, `tests/deployed/dev.sh`
+passed 14 `gateway` and 3 Content Studio checks. The debug APK was built with
+the checked dev upload key and installed on the owner's Android tablet through
+the bridge.

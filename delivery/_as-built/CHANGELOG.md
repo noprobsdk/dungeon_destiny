@@ -2,6 +2,33 @@
 
 Published changes to the as-built documentation, newest first.
 
+## 2026-12-27: FR-00006 published
+
+- **Change:** Published FR-00006. Added Player Identity (`POST /auth/sign-in`,
+  `POST /auth/refresh`, `GET /me`), the tokens, the Player Identity settings
+  and secrets, `accountId` in the request log, and the error codes
+  `INVALID_REQUEST`, `SIGN_IN_FAILED`, `INVALID_REFRESH_TOKEN`,
+  `AUTH_REQUIRED`, `AUTH_EXPIRED`, and `SIGN_IN_UNAVAILABLE` to
+  `access-and-edge.md`; Player D1, the `player` Worker's RPC, its tables,
+  migration, and query script to `data-services.md`; `dd-dev-player`, Player
+  D1, the `PLAYER` binding, and the `gateway` secrets to
+  `deployment-model.md`; the `player` and `gateway-identity` test projects,
+  the tests by component, the Player Identity deploy order, the Play Games
+  plugin, the dev upload key, and the bridge to `delivery-pipeline.md`; the
+  game client's Play Games sign-in to `frontends.md`; and the dev upload key
+  check and `devops/env.sh` to `developer-onboarding.md`. Command references
+  now point to `devops/README.md`, where the commands moved from `AGENTS.md`.
+- **Source:** [FR-00006: Play Games sign-in](../FR/FR-00006-play-games-sign-in/README.md),
+  its `CHANGELOG.md`, and its `implementation_report.md`, which records the
+  approved deviations.
+- **Affected files:** `README.md`, `CHANGELOG.md`,
+  `08-technical/service-architecture/access-and-edge.md`,
+  `08-technical/service-architecture/data-services.md`,
+  `08-technical/service-architecture/deployment-model.md`,
+  `08-technical/service-architecture/delivery-pipeline.md`,
+  `08-technical/service-architecture/frontends.md`,
+  `08-technical/developer-onboarding.md`.
+
 ## 2026-11-11: FR-00005 published
 
 - **Change:** Published FR-00005. Added the Godot game client, with its
