@@ -2,6 +2,18 @@
 
 Approved changes to this Feature Request, newest first.
 
+## 2026-12-27: Accepted, moved to Pending documentation
+
+- **Change:** The project owner accepted the implementation against the
+  Section 17 acceptance criteria. Moved the status to `Pending documentation`.
+- **Reason:** All Section 16 checks passed on the owner's Android tablet and
+  in dev; `implementation_report.md` is complete; no decisions are
+  unresolved; and the eight deviations were approved by the owner.
+- **Affected files:** `README.md`, `CHANGELOG.md`; the Feature Request list in
+  `delivery/README.md`.
+- **Verification:** All files match their approved proposals. The as-built
+  documentation is still to be published.
+
 ## 2026-12-27: Moved to In Review
 
 - **Change:** Moved the status from `In Progress` to `In Review` and added

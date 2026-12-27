@@ -13,6 +13,8 @@ root. Test-first rules are in
   `tests/deployed/dev.sh`.
 - `tests/fr/FR-<number>/`: earlier per-Feature Request deployed tests, kept
   as history and not run by default.
+- `tests/devops/`: tests of the `devops/` tools, by tool, not by Feature
+  Request.
 - `apps/game-client/tests/`: the Godot client tests (GUT).
 
 ## Tests and lint (FR-00000, FR-00001, FR-00002, FR-00003, FR-00004, FR-00005, FR-00006)
@@ -48,6 +50,7 @@ tests/FR-00006/player_query_test.sh
 tests/FR-00006/dev_tools_test.sh
 tests/FR-00006/logs_tail_account_test.sh
 tests/deployed/dev.sh
+tests/devops/bridge_test.sh
 pnpm test
 pnpm run typecheck
 pnpm run test:e2e

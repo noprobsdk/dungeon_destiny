@@ -202,13 +202,12 @@ devops/game-client/build-apk.sh --install
 devops/game-client/build-apk.sh --install-only   # install the APK already built
 ```
 
-Agents test on the device through the device bridge, which the owner starts
-in WSL and leaves running; requests and answers are files under
-`apps/game-client/build/device-bridge/` (Device bridge, below). The bridge never
-uninstalls, deletes, or changes device settings; the owner does those.
+Agents test on the device through the bridge, which the owner starts in WSL
+and leaves running (Bridge, below). The bridge never uninstalls, deletes, or
+changes device settings; the owner does those.
 
 ```bash
-devops/game-client/device-bridge.sh
+devops/bridge.sh
 ```
 
 From Windows, install and start the APK directly:
@@ -438,24 +437,37 @@ Its tests use stand-ins for Godot, keytool, javac, and adb:
 tests/FR-00005/build_apk_test.sh
 ```
 
-## Device bridge
+## Bridge
 
-`game-client/device-bridge.sh` lets Claude test the game client on a connected
-Android device. Claude's shell cannot reach USB devices, so the project owner
-starts the bridge in WSL and leaves it running; Claude writes one-line requests
-into `apps/game-client/build/device-bridge/requests/` and reads the answers,
-including screenshots, from `responses/`. It was added by
-[FR-00005](../delivery/FR/FR-00005-godot-android-client/README.md).
+`bridge.sh` lets Claude work with the owner's WSL and Android device. Claude's
+shell runs in a separate machine that sees only the repository folder: no USB
+devices, no WSL, and none of the owner's credentials, Git keys, or GitHub
+sign-in. The owner starts the bridge in WSL and leaves it running; it loads
+`devops/env.sh`, and runs a fixed list of requests with the owner's own tools
+and sign-ins. Claude writes one-line requests into `build/bridge/requests/`
+and reads the answers, including screenshots, from `build/bridge/responses/`.
+`build/` is never committed.
 
-It runs only these requests: `devices`, `build`, `install`, `start`, `stop`,
-`screenshot`, `tap X Y`, `back`, `logcat`, `logcat-clear`, and `size`. It
-never passes a request to a shell, and never uninstalls, deletes, or changes
-settings on the device. Stop it with Ctrl+C.
+| Kind | Requests |
+|---|---|
+| Android device | `devices`, `build`, `install`, `start`, `stop`, `screenshot`, `tap X Y`, `back`, `logcat`, `logcat-clear`, `size` |
+| WSL, reading only | `status`, `test`, `typecheck`, `deployed-tests`, `check-dev`, `logs N`, `player-query <named query>`, `issue-view N` |
+| WSL, outward-facing | `push` (the current branch to its upstream, never forced), `issue-comment N NAME` (posts `build/bridge/bodies/NAME.md`) |
+
+Claude sends `push` and `issue-comment` only after the owner says yes in the
+chat, every time, and shows the text of a comment first. The bridge never
+passes a request to a shell, and never pulls, deploys, applies Terraform or
+migrations, sets secrets, uninstalls, deletes, or changes device settings.
+Stop it with Ctrl+C.
 
 ```bash
-devops/game-client/device-bridge.sh
-tests/FR-00005/device_bridge_test.sh   # its tests, with a stand-in adb
+devops/bridge.sh
+tests/devops/bridge_test.sh   # its tests, with stand-ins; no device or network
 ```
+
+`game-client/device-bridge.sh`, the device-only bridge added by
+[FR-00005](../delivery/FR/FR-00005-godot-android-client/README.md), is
+replaced by `bridge.sh` and kept only for its FR-00005 tests.
 
 ## Reading the gateway logs
 
