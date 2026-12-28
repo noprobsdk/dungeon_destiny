@@ -10,7 +10,8 @@
 # Requests:  build/bridge/requests/<id>.req   (one line)
 # Responses: build/bridge/responses/<id>.out  (output and "exit N"), plus
 #            <id>.png for a screenshot.
-# Bodies:    build/bridge/bodies/<name>.md    (text for issue-comment)
+# Bodies:    build/bridge/bodies/<name>.md    (text for issue-comment and
+#            issue-create) and <name>.title (one line, for issue-create)
 # The folder is under build/, so it is never committed.
 #
 # Allowed requests, and nothing else.
@@ -36,6 +37,8 @@
 # chat, every time:
 #   push             git push of the current branch to its upstream, never forced
 #   issue-comment N NAME  gh issue comment N with build/bridge/bodies/NAME.md
+#   issue-create NAME     gh issue create with the title in
+#                         build/bridge/bodies/NAME.title and the body in NAME.md
 #
 # It never runs a request through a shell. It never pulls, deploys, applies
 # Terraform or migrations, sets secrets, uninstalls, deletes, or changes
@@ -144,6 +147,13 @@ handle() {
       is_int "${a:-}" && [[ "${b:-}" =~ ^[A-Za-z0-9_-]{1,64}$ ]] && none "${extra:-}" || return 2
       [ -s "$BODIES/$b.md" ] || { echo "No text at build/bridge/bodies/$b.md; nothing posted."; return 1; }
       gh issue comment "$a" --body-file "$BODIES/$b.md" ;;
+    issue-create)
+      [[ "${a:-}" =~ ^[A-Za-z0-9_-]{1,64}$ ]] && none "${b:-}" || return 2
+      local title
+      IFS= read -r title <"$BODIES/$a.title" 2>/dev/null || title=""
+      [ -n "$title" ] || { echo "No title at build/bridge/bodies/$a.title; nothing created."; return 1; }
+      [ -s "$BODIES/$a.md" ] || { echo "No text at build/bridge/bodies/$a.md; nothing created."; return 1; }
+      gh issue create --title "$title" --body-file "$BODIES/$a.md" ;;
     *) return 2 ;;
   esac
 }

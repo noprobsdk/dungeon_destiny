@@ -138,6 +138,24 @@ if ! grep -qvE "^$" "$LOG" && [ "$(grep -l '^exit 2' "$RES"/*.out | wc -l)" -eq 
 else fail "$name" "calls: $(cat "$LOG")"; fi
 teardown
 
+setup
+name="bridge: issue-create opens an issue with a prepared title and body"
+printf 'FR-00009: Something new\n' >"$BODIES/new-fr.title"; echo "Body." >"$BODIES/new-fr.md"
+request i1 "issue-create new-fr"
+process
+if called "gh issue create --title FR-00009: Something new --body-file $R/build/bridge/bodies/new-fr.md" && [ "$(status_of i1)" = 0 ]; then pass "$name"
+else fail "$name" "$(cat "$LOG"); $(cat "$RES/i1.out" 2>/dev/null)"; fi
+teardown
+
+setup
+name="bridge: issue-create refuses a missing title or body, or extra words"
+echo "Body." >"$BODIES/no-title.md"; printf 'T\n' >"$BODIES/no-body.title"
+request i1 "issue-create no-title"; request i2 "issue-create no-body"; request i3 "issue-create a b"
+process
+if [ "$(status_of i1)" = 1 ] && [ "$(status_of i2)" = 1 ] && [ "$(status_of i3)" = 2 ] && ! grep -q "^gh issue create" "$LOG"; then pass "$name"
+else fail "$name" "$(cat "$LOG")"; fi
+teardown
+
 echo
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

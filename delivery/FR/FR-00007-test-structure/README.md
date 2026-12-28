@@ -3,7 +3,7 @@
 - **Status:** In Specification
 - **Sprint:** Not used. The project has one developer, so sprints are not used.
 - **Type:** Implementation
-- **Tracking:** GitHub Issue to be created after the owner approves its text.
+- **Tracking:** [GitHub Issue #8](https://github.com/noprobsdk/dungeon_destiny/issues/8)
 
 ## 1. Purpose
 

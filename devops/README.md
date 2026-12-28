@@ -452,9 +452,9 @@ and reads the answers, including screenshots, from `build/bridge/responses/`.
 |---|---|
 | Android device | `devices`, `build`, `install`, `start`, `stop`, `screenshot`, `tap X Y`, `back`, `logcat`, `logcat-clear`, `size` |
 | WSL, reading only | `status`, `test`, `typecheck`, `deployed-tests`, `check-dev`, `logs N`, `player-query <named query>`, `issue-view N` |
-| WSL, outward-facing | `push` (the current branch to its upstream, never forced), `issue-comment N NAME` (posts `build/bridge/bodies/NAME.md`) |
+| WSL, outward-facing | `push` (the current branch to its upstream, never forced), `issue-comment N NAME` (posts `build/bridge/bodies/NAME.md`), `issue-create NAME` (opens an issue with the title in `NAME.title` and the body in `NAME.md`) |
 
-Claude sends `push` and `issue-comment` only after the owner says yes in the
+Claude sends `push`, `issue-comment`, and `issue-create` only after the owner says yes in the
 chat, every time, and shows the text of a comment first. The bridge never
 passes a request to a shell, and never pulls, deploys, applies Terraform or
 migrations, sets secrets, uninstalls, deletes, or changes device settings.
