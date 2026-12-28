@@ -77,6 +77,7 @@ New
 | [FR-00004: Content D1 and user model](FR/FR-00004-content-d1-user-model/README.md) | Complete | 2026-10-10 |
 | [FR-00005: Godot Android client skeleton](FR/FR-00005-godot-android-client/README.md) | Complete | 2026-11-07 |
 | [FR-00006: Play Games sign-in](FR/FR-00006-play-games-sign-in/README.md) | Complete | 2026-11-11 |
+| [FR-00007: Test structure by component](FR/FR-00007-test-structure/README.md) | In Specification | 2026-12-28 |
 
 A Feature Request README uses one of the Feature Request statuses defined above. The Feature Request list
 is updated whenever a Feature Request folder is added or its status changes.

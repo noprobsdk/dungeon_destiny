@@ -171,9 +171,14 @@ Purpose: make the delivered behaviour observable and supportable.
 
 Define the local tests written before implementation, expected failure
 conditions, data and configuration checks, scope-boundary tests, secret-leakage
-checks, device and deployed-environment tests, negative access tests, and the
-commands used to run the Feature Request tests. Follow
-[`test-driven-development.md`](test-driven-development.md).
+checks, device and deployed-environment tests, and negative access tests.
+The new tests are written first in `tests/fr/FR-<number>/`. Name the
+component folders they move into once they pass, the existing tests whose
+behaviour the Feature Request changes, and any check that stays in
+`tests/fr/FR-<number>/` with its reason. Follow the test structure in
+[`test-driven-development.md`](test-driven-development.md) (DD-025); the
+general suite runs with `tests/run.sh`, the Feature Request's own tests with
+`tests/run.sh --fr <number>`, and, after deploys, `tests/deployed/dev.sh`.
 
 Purpose: turn the specification into executable checks before implementation.
 
@@ -186,6 +191,9 @@ Require an `implementation_report.md` before the Feature Request moves to
 - non-trivial implementation decisions, including rationale, risk, approval,
   and verification;
 - approved deviations from the Feature Request;
+- the test files and tests added or changed, the failure seen before the
+  code was written, where each new test was moved, and the reason for any
+  file left in `tests/fr/FR-<number>/`;
 - test, migration, deployment, device, and live-verification results;
 - defects, limitations, and follow-up work; and
 - a ready-to-post GitHub Issue completion recap.
@@ -201,7 +209,9 @@ decided during implementation.
 Define objective deployed-state checks for records, content, behaviour, access,
 UX, assets, performance, and diagnostics. Require relevant local, device, and
 deployed tests, and state acceptable evidence. State what evidence must not
-contain.
+contain. Always require that `tests/run.sh` passes with nothing failed, that
+the Feature Request's new tests have been moved into the component folders,
+and that `tests/deployed/dev.sh` passes after the last deploy.
 
 This section contains the technical execution: the commands, queries, tests,
 observations, expected results, and evidence used to prove the deployed state.

@@ -60,6 +60,10 @@ Work through one behaviour at a time:
 3. Implement the smallest change that satisfies the requirement.
 4. Run the test and the relevant existing tests.
 5. Refactor where useful, keeping the tests passing.
+6. Before committing, run the whole fast suite with `tests/run.sh`. The
+   general suite must pass at every commit; only the open Feature Request's
+   own tests in `tests/fr/FR-<number>/` may fail. Record the result in the
+   commit message or the implementation report.
 
 For a defect, first add a regression test that reproduces it.
 
@@ -87,11 +91,6 @@ any exclusions. Not every Feature Request requires every category.
 Regression tests protect previously working behaviour and may
 belong to any of these categories.
 
-Tests are kept in `tests/`, with one folder per Feature Request named
-`tests/FR-<number>/`, for example `tests/FR-00000/`. Each test is named after
-the Feature Request check it proves, so every result can be traced back to its
-Feature Request.
-
 For each required test, the Feature Request records:
 
 - The acceptance criterion it verifies.
@@ -108,6 +107,46 @@ exists. Run them once their prerequisites are available.
 A deployed-environment or device test blocked by missing access or
 infrastructure is recorded as blocked, not passed. Local tests and
 mocks do not replace required deployed verification.
+
+## Test structure
+
+Tests are organised by component, not by Feature Request (DD-025). Later
+Feature Requests change earlier behaviour, so tests grouped by the Feature
+Request that first wrote them stop describing the system.
+
+- **The general suite** describes the current behaviour of each component
+  and always runs. It lives in `tests/<component>/`, such as
+  `tests/gateway/`, `tests/player/`, `tests/studio/`, `tests/client/`,
+  `tests/infra/`, and `tests/devops/`, and the Godot client's tests in
+  `apps/game-client/tests/<area>/`. It always passes, also while a Feature
+  Request is being developed.
+- **A Feature Request's new tests start in `tests/fr/FR-<number>/`** (and
+  `apps/game-client/tests/fr/FR-<number>/` for the Godot client). They are
+  written first and fail, as in the development cycle, and may be committed
+  failing. When the code makes them pass, the Feature Request moves them into
+  the component folders before it moves to `In Review`.
+- **Tests whose behaviour a Feature Request changes** are general tests: they
+  are updated in the component folders in the same commit as the code, so the
+  general suite never fails.
+- **Test names describe behaviour**, such as "sign-in with a refused code
+  answers SIGN_IN_FAILED", without a Feature Request number. The
+  implementation report lists the test files and tests each Feature Request
+  added or changed; Git keeps the rest of the history.
+- **What stays in `tests/fr/FR-<number>/`** after the Feature Request is
+  `Complete` is only checks bound to its moment, such as a one-off check of a
+  data migration or an acceptance check against a particular deployed state.
+  They are never changed again; they are evidence, and may fail later. The
+  implementation report gives the reason for each file left there.
+- **One command runs the fast suite:** `tests/run.sh` runs the general
+  suite: the Vitest tests, the type check, the shell tests, the Godot client
+  tests, the end-to-end tests, and ShellCheck. A test that lacks a tool or
+  credentials is reported as blocked, not failed. `tests/run.sh --fr <number>`
+  runs an open Feature Request's own tests, which may fail.
+- **Deployed tests** live in `tests/deployed/`, by component, and run with
+  `tests/deployed/dev.sh` after every deploy. They describe the current
+  deployed state and change nothing.
+
+`tests/README.md` lists every test folder and how to run it.
 
 ## Deployed verification
 

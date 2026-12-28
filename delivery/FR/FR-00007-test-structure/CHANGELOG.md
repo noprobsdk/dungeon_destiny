@@ -1,0 +1,25 @@
+# FR-00007 changelog
+
+Approved changes to this Feature Request, newest first.
+
+## 2026-12-28: Feature Request created
+
+- **Change:** Created the Feature Request with status `In Specification`. Its
+  scope is moving the tests from one folder per Feature Request to one folder
+  per component, as DD-025 requires: the general suite in `tests/<component>/`
+  and `apps/game-client/tests/<area>/`, one command `tests/run.sh` with
+  `--fr <number>` for an open Feature Request's own tests, test names that
+  describe behaviour, one onboarding test, and deleting the old device bridge.
+  No product behaviour changes. A GitHub Issue is created after the owner
+  approves its text.
+- **Reason:** Later Feature Requests change earlier behaviour, so tests grouped
+  by the Feature Request that first wrote them stop describing the system. The
+  project owner decided the new structure on 2026-12-27 and 2026-12-28, after
+  grilling.
+- **Affected files:** `README.md`, `CHANGELOG.md`; the Feature Request list in
+  `delivery/README.md`; source decision DD-025 in
+  `doc/12-decisions/decision-log.md`, `doc/test-driven-development.md`, and
+  `doc/howto-feature-request.md`.
+- **Verification:** `README.md` matches its approved proposal. It follows the
+  18 sections of the Feature Request how-to, and Section 18 lists no
+  unresolved decisions.
