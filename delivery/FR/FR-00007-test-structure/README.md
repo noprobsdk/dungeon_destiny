@@ -1,6 +1,6 @@
 # FR-00007: Test structure by component
 
-- **Status:** In Specification
+- **Status:** In Progress
 - **Sprint:** Not used. The project has one developer, so sprints are not used.
 - **Type:** Implementation
 - **Tracking:** [GitHub Issue #8](https://github.com/noprobsdk/dungeon_destiny/issues/8)
@@ -89,7 +89,7 @@ This Feature Request does not create or change:
 - The tests of [FR-00000](../FR-00000-terraform-setup/README.md) to
   [FR-00006](../FR-00006-play-games-sign-in/README.md).
 
-Design baseline commit: to be set when the specification is committed.
+Design baseline commit: `cf966a4`.
 
 Source-document readiness gate: passes for this scope. DD-025 and
 `test-driven-development.md` define the structure.

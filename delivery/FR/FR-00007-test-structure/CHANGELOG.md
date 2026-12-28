@@ -2,6 +2,17 @@
 
 Approved changes to this Feature Request, newest first.
 
+## 2026-12-28: Moved to In Progress
+
+- **Change:** Set the design baseline commit to `cf966a4` and moved the status
+  through `Backlog` to `In Progress`. Added GitHub Issue #8 as the tracking
+  issue.
+- **Reason:** The specification was committed; there are no unresolved
+  decisions or blockers.
+- **Affected files:** `README.md`, `CHANGELOG.md`; the Feature Request list in
+  `delivery/README.md`.
+- **Verification:** The files match their approved proposals.
+
 ## 2026-12-28: Feature Request created
 
 - **Change:** Created the Feature Request with status `In Specification`. Its
