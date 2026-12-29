@@ -5,7 +5,6 @@
 # credentials, Git keys, or GitHub sign-in. The owner starts this in WSL and
 # leaves it running; it watches a folder in the repository and runs a fixed set
 # of requests there, with the owner's own tools and sign-ins.
-# It replaces devops/game-client/device-bridge.sh (FR-00005).
 #
 # Requests:  build/bridge/requests/<id>.req   (one line)
 # Responses: build/bridge/responses/<id>.out  (output and "exit N"), plus
@@ -27,6 +26,7 @@
 #   size             the screen size
 # WSL, reading only:
 #   status           git status and the last commits
+#   run-tests [--fr N]  tests/run.sh: the general suite, or Feature Request N's tests
 #   test | typecheck pnpm test, pnpm run typecheck
 #   deployed-tests   tests/deployed/dev.sh
 #   check-dev        devops/player-identity/check-dev.sh
@@ -130,6 +130,14 @@ handle() {
     status) none "${a:-}" || return 2; git status -sb; git log --oneline -5 ;;
     test) none "${a:-}" || return 2; (cd "$REPO_ROOT" && pnpm test 2>&1 | tail -n 60) ;;
     typecheck) none "${a:-}" || return 2; (cd "$REPO_ROOT" && pnpm run typecheck) ;;
+    run-tests)
+      if none "${a:-}"; then
+        "$REPO_ROOT/tests/run.sh"
+      elif [ "$a" = "--fr" ] && is_int "${b:-}" && none "${extra:-}"; then
+        "$REPO_ROOT/tests/run.sh" --fr "$b"
+      else
+        return 2
+      fi ;;
     deployed-tests) none "${a:-}" || return 2; "$REPO_ROOT/tests/deployed/dev.sh" ;;
     check-dev) none "${a:-}" || return 2; "$REPO_ROOT/devops/player-identity/check-dev.sh" ;;
     logs)
@@ -182,7 +190,7 @@ cd "$REPO_ROOT" || exit 1
 mkdir -p "$REQUESTS" "$RESPONSES" "$BODIES"
 # The owner's environment: credentials, pnpm, and Terraform variables.
 if [ -r "$REPO_ROOT/devops/env.sh" ]; then
-  # shellcheck source=env.sh
+  # shellcheck source-path=SCRIPTDIR source=env.sh
   source "$REPO_ROOT/devops/env.sh" >/dev/null 2>&1 || echo "devops/env.sh did not load; Cloudflare requests will fail." >&2
 fi
 cd "$REPO_ROOT" || exit 1

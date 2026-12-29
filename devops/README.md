@@ -363,16 +363,13 @@ and never changes anything in Cloudflare.
 
 ### Tests
 
-The script's tests are in `tests/FR-00000/`, `tests/FR-00001/`,
-`tests/FR-00002/`, `tests/FR-00003/`, and `tests/FR-00005/`. They use stand-in programs and a temporary home folder, so
-they need no network access, install nothing, and use no real credentials:
+Its tests are in `tests/devops/onboarding_test.sh`, with one shared setup.
+They use stand-in programs and a temporary home folder, so they need no
+network access, install nothing, and use no real credentials or GitHub
+account:
 
 ```bash
-tests/FR-00000/onboarding_test.sh
-tests/FR-00001/onboarding_node_test.sh
-tests/FR-00002/onboarding_gh_test.sh
-tests/FR-00003/onboarding_access_test.sh
-tests/FR-00005/onboarding_client_test.sh
+tests/devops/onboarding_test.sh
 ```
 
 ## studio-api deploy script
@@ -395,7 +392,7 @@ pnpm --filter @dungeon-destiny/studio-api run deploy:dev
 Its tests use a stand-in Wrangler and need no network or credentials:
 
 ```bash
-tests/FR-00003/deploy_script_test.sh
+tests/devops/deploy_studio_api_test.sh
 ```
 
 ## Game-client APK build
@@ -434,7 +431,7 @@ example for a device connected over Wi-Fi with `adb pair` and `adb connect`.
 Its tests use stand-ins for Godot, keytool, javac, and adb:
 
 ```bash
-tests/FR-00005/build_apk_test.sh
+tests/devops/build_apk_test.sh
 ```
 
 ## Bridge
@@ -451,7 +448,7 @@ and reads the answers, including screenshots, from `build/bridge/responses/`.
 | Kind | Requests |
 |---|---|
 | Android device | `devices`, `build`, `install`, `start`, `stop`, `screenshot`, `tap X Y`, `back`, `logcat`, `logcat-clear`, `size` |
-| WSL, reading only | `status`, `test`, `typecheck`, `deployed-tests`, `check-dev`, `logs N`, `player-query <named query>`, `issue-view N` |
+| WSL, reading only | `status`, `run-tests` (`tests/run.sh`, or `run-tests --fr N`), `test`, `typecheck`, `deployed-tests`, `check-dev`, `logs N`, `player-query <named query>`, `issue-view N` |
 | WSL, outward-facing | `push` (the current branch to its upstream, never forced), `issue-comment N NAME` (posts `build/bridge/bodies/NAME.md`), `issue-create NAME` (opens an issue with the title in `NAME.title` and the body in `NAME.md`) |
 
 Claude sends `push`, `issue-comment`, and `issue-create` only after the owner says yes in the
@@ -464,10 +461,6 @@ Stop it with Ctrl+C.
 devops/bridge.sh
 tests/devops/bridge_test.sh   # its tests, with stand-ins; no device or network
 ```
-
-`game-client/device-bridge.sh`, the device-only bridge added by
-[FR-00005](../delivery/FR/FR-00005-godot-android-client/README.md), is
-replaced by `bridge.sh` and kept only for its FR-00005 tests.
 
 ## Reading the gateway logs
 
@@ -518,7 +511,7 @@ prints only the `gateway`'s own log fields. `-n` sets the number of lines,
 source ~/.config/dungeon-destiny/cloudflare.env
 devops/logs/tail.sh        # the last 10 lines
 devops/logs/tail.sh -n 50  # the last 50 lines
-tests/FR-00005/logs_tail_test.sh   # its tests, with a stand-in curl
+tests/devops/logs_tail_test.sh   # its tests, with a stand-in curl
 ```
 
 The same lines are in the Cloudflare dashboard: open **Workers & Pages**, then
@@ -582,7 +575,6 @@ devops/player-identity/check-dev.sh -n 50
 Their tests use stand-ins and need no credentials or network:
 
 ```bash
-tests/FR-00006/player_query_test.sh
-tests/FR-00006/dev_tools_test.sh
-tests/FR-00006/logs_tail_account_test.sh
+tests/devops/player_query_test.sh
+tests/devops/dev_tools_test.sh
 ```

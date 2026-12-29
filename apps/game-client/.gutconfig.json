@@ -1,5 +1,10 @@
 {
-  "dirs": ["res://tests/FR-00005/", "res://tests/FR-00006/"],
+  "dirs": [
+    "res://tests/api/",
+    "res://tests/auth/",
+    "res://tests/loading/",
+    "res://tests/project/"
+  ],
   "prefix": "test_",
   "suffix": ".gd",
   "include_subdirs": true,

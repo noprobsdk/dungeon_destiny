@@ -32,6 +32,16 @@ const playerMigrations = await readD1Migrations("./apps/player/migrations");
 // on a Windows drive under WSL. The tests themselves stay fast.
 const WORKER_TEST_TIMEOUT = 30_000;
 
+// DD-025: an open Feature Request's own tests, in tests/fr/FR-<number>/, run
+// only when DD_FR=<number> is set (tests/run.sh --fr <number>), each in the
+// project of its component folder. Without it they never run, so the general
+// suite always passes while they still fail.
+const FR = process.env.DD_FR;
+function frTests(component: string, ext = "ts"): string[] {
+  if (!FR || !/^[0-9]{1,5}$/.test(FR)) return [];
+  return [`tests/fr/FR-${FR.padStart(5, "0")}/${component}/**/*.test.${ext}`];
+}
+
 // FR-00006: the PLAYER service binding of the gateway needs a service of that
 // name to start the runtime. The Player Identity tests pass their own PLAYER.
 const playerStandIn = {
@@ -53,7 +63,7 @@ export default defineConfig({
         ],
         test: {
           name: "gateway",
-          include: ["tests/FR-00001/**/*.test.ts", "tests/FR-00005/*.test.ts"],
+          include: ["tests/gateway/*.test.ts", ...frTests("gateway")],
           testTimeout: WORKER_TEST_TIMEOUT,
         },
       },
@@ -66,7 +76,7 @@ export default defineConfig({
             miniflare: { bindings: { APP_MIN_BUILD_ANDROID: "2", APP_RECOMMENDED_BUILD_ANDROID: "3" }, workers: [playerStandIn] },
           }),
         ],
-        test: { name: "gateway-thresholds", include: ["tests/FR-00005/thresholds/**/*.test.ts"], testTimeout: WORKER_TEST_TIMEOUT },
+        test: { name: "gateway-thresholds", include: ["tests/gateway/thresholds/**/*.test.ts"], testTimeout: WORKER_TEST_TIMEOUT },
       },
       {
         // FR-00005: the gateway with invalid thresholds (minimum above
@@ -79,7 +89,7 @@ export default defineConfig({
         ],
         test: {
           name: "gateway-misconfigured",
-          include: ["tests/FR-00005/misconfigured/**/*.test.ts"],
+          include: ["tests/gateway/misconfigured/**/*.test.ts"],
           testTimeout: WORKER_TEST_TIMEOUT,
         },
       },
@@ -99,7 +109,7 @@ export default defineConfig({
         ],
         test: {
           name: "gateway-identity",
-          include: ["tests/FR-00006/gateway/**/*.test.ts"],
+          include: ["tests/gateway/identity/**/*.test.ts", ...frTests("gateway/identity")],
           testTimeout: WORKER_TEST_TIMEOUT,
         },
       },
@@ -123,7 +133,7 @@ export default defineConfig({
         ],
         test: {
           name: "studio-api",
-          include: ["tests/FR-00003/api/**/*.test.ts", "tests/FR-00004/api/**/*.test.ts"],
+          include: ["tests/studio/api/**/*.test.ts", ...frTests("studio/api")],
           testTimeout: WORKER_TEST_TIMEOUT,
         },
       },
@@ -147,7 +157,7 @@ export default defineConfig({
         ],
         test: {
           name: "studio-web",
-          include: ["tests/FR-00003/web/**/*.test.ts", "tests/FR-00004/web/**/*.test.ts"],
+          include: ["tests/studio/web/**/*.test.ts", ...frTests("studio/web")],
           testTimeout: WORKER_TEST_TIMEOUT,
         },
       },
@@ -160,7 +170,7 @@ export default defineConfig({
         ],
         test: {
           name: "player",
-          include: ["tests/FR-00006/player/**/*.test.ts"],
+          include: ["tests/player/**/*.test.ts", ...frTests("player")],
           testTimeout: WORKER_TEST_TIMEOUT,
         },
       },
@@ -169,9 +179,9 @@ export default defineConfig({
         test: {
           name: "studio-ui",
           environment: "jsdom",
-          include: ["tests/FR-00003/ui/**/*.test.tsx", "tests/FR-00004/ui/**/*.test.{ts,tsx}"],
+          include: ["tests/studio/ui/**/*.test.{ts,tsx}", ...frTests("studio/ui", "{ts,tsx}")],
           // FR-00004: browser features Mantine needs that jsdom lacks.
-          setupFiles: ["tests/FR-00004/ui/setup.ts"],
+          setupFiles: ["tests/studio/ui/setup.ts"],
         },
       },
     ],

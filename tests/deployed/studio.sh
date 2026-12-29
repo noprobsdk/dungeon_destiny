@@ -13,7 +13,7 @@
 set -u
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# shellcheck source=lib.sh
+# shellcheck source-path=SCRIPTDIR source=lib.sh
 . "$REPO_ROOT/tests/deployed/lib.sh"
 
 STUDIO_WEB="https://dd-dev-studio-web.hj-d8e.workers.dev"

@@ -210,7 +210,7 @@ set_editor_setting "export/android/debug_keystore_pass" "$KEYSTORE_SECRET"
 export GODOT="$GODOT_BIN"
 if [ "$run_tests" = true ]; then
   echo "Running the client tests…"
-  "$REPO_ROOT/tests/FR-00005/client_test.sh" || { echo "FAIL    The client tests failed; no APK was built."; exit 1; }
+  "$REPO_ROOT/tests/client/client_test.sh" || { echo "FAIL    The client tests failed; no APK was built."; exit 1; }
 fi
 
 # FR-00006: the PlayGames plugin is built with the Gradle wrapper and the

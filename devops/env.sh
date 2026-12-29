@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Loads what the dev tools need into the current shell (FR-00006):
 #   - the credentials in ~/.config/dungeon-destiny/cloudflare.env;
 #   - pnpm on PATH, from its standalone install in ~/.local/share/pnpm;

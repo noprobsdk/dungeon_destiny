@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# The stand-ins these tests write expand $* and their variables when they
+# run, not here.
+# shellcheck disable=SC2016
 # Tests for devops/bridge.sh, run with --once in a copy of the repository
 # layout, with stand-ins for adb, git, gh, pnpm, and the repository's scripts.
 # They need no device, no network, and no credentials, and change nothing.
@@ -33,6 +36,7 @@ setup() {
   stub "$R/devops/db/player-query.sh"
   stub "$R/devops/player-identity/check-dev.sh"
   stub "$R/tests/deployed/dev.sh"
+  stub "$R/tests/run.sh"
   printf 'export DD_ENV_LOADED=1\n' >"$R/devops/env.sh"
   echo apk >"$R/apps/game-client/build/dungeon-destiny-dev.apk"
   BIN="$WORK/bin"
@@ -112,9 +116,10 @@ setup
 name="bridge: read-only WSL requests run the repository's own commands"
 request w1 "status"; request w2 "test"; request w3 "typecheck"; request w4 "deployed-tests"
 request w5 "check-dev"; request w6 "logs 20"; request w7 "player-query accounts"; request w8 "issue-view 7"
+request w9 "run-tests"; request w10 "run-tests --fr 7"
 process
 missing=""
-for c in "git status -sb" "pnpm test" "pnpm run typecheck" "dev.sh " "check-dev.sh " "tail.sh -n 20" "player-query.sh accounts" "gh issue view 7"; do
+for c in "git status -sb" "pnpm test" "pnpm run typecheck" "dev.sh " "check-dev.sh " "tail.sh -n 20" "player-query.sh accounts" "gh issue view 7" "run.sh " "run.sh --fr 7"; do
   grep -qF -- "$c" "$LOG" || missing="$missing [$c]"
 done
 if [ -z "$missing" ]; then pass "$name"; else fail "$name" "missing:$missing; log: $(cat "$LOG")"; fi
