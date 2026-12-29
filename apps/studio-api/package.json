@@ -6,7 +6,11 @@
   "scripts": {
     "types": "wrangler types --env dev --strict-vars=false",
     "dev": "wrangler dev --env dev",
-    "deploy:dev": "../../devops/deploy-studio-api.sh"
+    "deploy:dev": "../../devops/deploy-studio-api.sh",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply dd-dev-content --local --env dev",
+    "db:migrate:remote": "wrangler d1 migrations apply dd-dev-content --remote --env dev",
+    "db:studio": "drizzle-kit studio --config drizzle.studio.config.ts"
   },
   "dependencies": {
     "@dungeon-destiny/contracts": "workspace:*",
