@@ -2,6 +2,32 @@
 
 Approved changes to this Feature Request, newest first.
 
+## 2026-12-30: Documentation complete
+
+- **Change:** Published FR-00007 in `delivery/_as-built/`: the tests by
+  component, the rule for an open Feature Request's tests, `tests/run.sh`,
+  and the game client's test and bridge rows in
+  `08-technical/service-architecture/delivery-pipeline.md`. Moved the status
+  to `Complete`.
+- **Reason:** Implementation, verification, and as-built documentation are
+  complete, and no decision is unresolved.
+- **Affected files:** `README.md`, `CHANGELOG.md`; the Feature Request list in
+  `delivery/README.md`; `delivery-pipeline.md` with
+  `delivery/_as-built/README.md` and `CHANGELOG.md`.
+- **Verification:** All files match their approved proposals.
+
+## 2026-12-30: Accepted, moved to Pending documentation
+
+- **Change:** The project owner accepted the implementation against the
+  Section 17 acceptance criteria. Moved the status to `Pending documentation`.
+  Posted the completion recap on GitHub Issue #8.
+- **Reason:** All Section 16 checks passed; `implementation_report.md` is
+  complete; no decisions are unresolved; and there are no deviations.
+- **Affected files:** `README.md`, `CHANGELOG.md`; the Feature Request list in
+  `delivery/README.md`.
+- **Verification:** All files match their approved proposals. The as-built
+  documentation is still to be published.
+
 ## 2026-12-30: Moved to In Review
 
 - **Change:** Moved the status from `In Progress` to `In Review` and added

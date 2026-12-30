@@ -1,6 +1,6 @@
 # FR-00007: Test structure by component
 
-- **Status:** In Review
+- **Status:** Complete
 - **Sprint:** Not used. The project has one developer, so sprints are not used.
 - **Type:** Implementation
 - **Tracking:** [GitHub Issue #8](https://github.com/noprobsdk/dungeon_destiny/issues/8)

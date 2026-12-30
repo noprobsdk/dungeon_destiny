@@ -7,7 +7,8 @@ Sources: [FR-00001: Worker dev workflow](../../../FR/FR-00001-worker-dev-workflo
 [FR-00003: Worker access policy](../../../FR/FR-00003-worker-access-policy/README.md),
 [FR-00004: Content D1 and user model](../../../FR/FR-00004-content-d1-user-model/README.md),
 [FR-00005: Godot Android client skeleton](../../../FR/FR-00005-godot-android-client/README.md),
-[FR-00006: Play Games sign-in](../../../FR/FR-00006-play-games-sign-in/README.md).
+[FR-00006: Play Games sign-in](../../../FR/FR-00006-play-games-sign-in/README.md),
+[FR-00007: Test structure by component](../../../FR/FR-00007-test-structure/README.md).
 
 ## Workspace
 
@@ -77,20 +78,27 @@ Content Studio Workers with each package's `types` script.
   with every migration applied, and a local stand-in replaces Cloudflare's
   API, so the test needs no credentials. The run uses its own Wrangler dev
   registry.
-- Vitest tests are named `tests/FR-<number>/*.test.ts`; FR-00003 and
-  FR-00004 keep them in subfolders, `api/`, `web/`, `ui/`, and `e2e/`. Page tests end in
-  `.test.tsx` and end-to-end tests in `.e2e.ts`. Shell tests are named
-  `tests/FR-<number>/*_test.sh`. FR-00006 keeps its Vitest tests in
-  `gateway/` and `player/` subfolders.
-- Tests that do not belong to one Feature Request are kept by component:
-  `tests/deployed/` holds the deployed tests, run together by
-  `tests/deployed/dev.sh` after every deploy, and `tests/devops/` the tests
-  of the `devops/` tools. The earlier per-Feature Request deployed tests are
-  kept in `tests/fr/` as history and are not run by default.
-  `tests/README.md` lists every test and how to run it.
-- `pnpm test` runs the Vitest tests and `pnpm run typecheck` checks the types,
-  including the Content Studio pages, `player`, and the FR-00003, FR-00004,
-  FR-00005, and FR-00006 tests.
+- Tests are kept by component, not by Feature Request (DD-025):
+  `tests/gateway/` (with `thresholds/`, `misconfigured/`, and `identity/`),
+  `tests/player/`, `tests/studio/` (`api/`, `web/`, `ui/`, and `e2e/`),
+  `tests/client/`, `tests/infra/`, and `tests/devops/`, with shared shell
+  helpers in `tests/lib/`. Vitest tests end in `.test.ts`, page tests in
+  `.test.tsx`, end-to-end tests in `.e2e.ts`, and shell tests in `_test.sh`.
+  Test names describe behaviour, without a Feature Request number.
+- An open Feature Request's new tests start in `tests/fr/FR-<number>/` and
+  move into the component folders when they pass. `vitest.config.ts` adds
+  them to the matching project only when `DD_FR=<number>` is set. After the
+  Feature Request is complete, `tests/fr/` keeps only checks bound to its
+  moment, such as the earlier per-Feature Request deployed tests, which are
+  not run by default.
+- `tests/run.sh` runs the general suite: `pnpm test`, `pnpm run typecheck`
+  (one `tsc -p` per package and test folder), `pnpm run test:e2e`, every
+  shell test in the component folders, and ShellCheck on every script in
+  `devops/` and `tests/`. It reports each part as passed, failed, or blocked,
+  and runs before every commit. `tests/run.sh --fr <number>` runs an open
+  Feature Request's own tests, which may fail. `tests/deployed/` holds the
+  deployed tests, run by `tests/deployed/dev.sh` after every deploy.
+  `tests/README.md` lists every test folder and how to run it.
 - Tests that need Cloudflare access are recorded as blocked when the credential
   file is missing.
 
@@ -128,8 +136,8 @@ Player Identity, the project owner stores `GOOGLE_OAUTH_CLIENT_SECRET` with
 while either is missing. A deploy takes a few seconds to reach every
 location, so the deployed tests run about 30 seconds after it.
 
-Before every deploy, the whole local test suite runs, including
-`pnpm run test:e2e`, and the deploy stops if anything fails. After every
+Before every deploy, `tests/run.sh` runs, and the deploy stops if anything
+fails. After every
 deploy, `tests/deployed/dev.sh` runs and `terraform plan` must report no
 changes; `devops/player-identity/check-dev.sh` runs the read-only server
 checks of Player Identity in one go.
@@ -159,13 +167,13 @@ script installs.
 | Item | Value |
 |---|---|
 | Test framework | GUT `9.6.1`, committed with its licence in `apps/game-client/addons/gut/` |
-| Client tests | `apps/game-client/tests/FR-00005/` and `FR-00006/`, run headless by `tests/FR-00005/client_test.sh` with stubbed HTTP and a stubbed Play Games plugin |
-| Screen test | `tests/FR-00005/screens_test.sh` renders every loading-screen state at phone, tall phone, and tablet sizes under Xvfb, saves screenshots in `apps/game-client/build/screens/`, and fails when a text or button lies outside the window |
+| Client tests | `apps/game-client/tests/` by area, `api/`, `auth/`, `loading/`, and `project/`, listed in `.gutconfig.json`, with the shared stubs and fixtures in `support/`; run headless by `tests/client/client_test.sh` with stubbed HTTP and a stubbed Play Games plugin. An open Feature Request's client tests are in `apps/game-client/tests/fr/FR-<number>/`, outside the general run |
+| Screen test | `tests/client/screens_test.sh`, with the scenes in `apps/game-client/tests/screens/`, renders every loading-screen state at phone, tall phone, and tablet sizes under Xvfb, saves screenshots in `apps/game-client/build/screens/`, and fails when a text or button lies outside the window |
 | Build | `devops/game-client/build-apk.sh` runs the client tests and exports the "Android (dev)" preset to `apps/game-client/build/dungeon-destiny-dev.apk`, with the Gradle build and Godot's Android build template |
 | Play Games plugin | Our Kotlin plugin in `apps/game-client/android/plugins/play_games/`, with `play-services-games-v2` `22.1.0`, added to the export with the Play Games `APP_ID` by the export plugin in `apps/game-client/addons/play_games/`; the app is excluded from Android backup and device transfer |
 | Signing | The dev upload key, Godot's Android debug keystore in `~/.local/share/godot/keystores/`, registered with Google. The build no longer creates a key: it stops when the key is missing or its SHA-1 differs from `apps/game-client/dev-upload-key.sha1` |
 | Install | `devops/game-client/build-apk.sh --install` installs on the one device that `adb devices` lists, and `--install-only` installs the APK already built; because WSL cannot reach USB devices, it uses Windows `adb.exe` |
-| Bridge | `devops/bridge.sh`, started by the owner in WSL, runs a fixed set of requests for a shell that cannot reach USB or WSL: device requests, such as install, start, screenshot, and tap; read-only WSL requests, such as tests and logs; and, after the owner's approval, `push` and GitHub issue comments. It never passes a request to a shell. It replaces `devops/game-client/device-bridge.sh` |
+| Bridge | `devops/bridge.sh`, started by the owner in WSL, runs a fixed set of requests for a shell that cannot reach USB or WSL: device requests, such as install, start, screenshot, and tap; read-only WSL requests, such as `run-tests`, which runs `tests/run.sh`, and logs; and, after the owner's approval, `push` and GitHub issue comments and issues. It never passes a request to a shell. The device-only `devops/game-client/device-bridge.sh` has been deleted |
 
 The APK, the keystore, Godot's `.godot/` cache, and `build/` are never
 committed. Release builds, Play Store signing, and iOS are not built yet.
@@ -230,3 +238,12 @@ and `tests/devops/bridge_test.sh` 9. Against dev, `tests/deployed/dev.sh`
 passed 14 `gateway` and 3 Content Studio checks. The debug APK was built with
 the checked dev upload key and installed on the owner's Android tablet through
 the bridge.
+
+FR-00007, accepted on 2026-12-30. Every test was moved from the Feature
+Request folders to the component folders, and tests that several Feature
+Requests had split were merged; the same tests pass as before: Vitest 287,
+the client tests 107, and onboarding 62. `tests/run.sh` reported 28 parts
+passed, none failed or blocked, in the owner's WSL, and its own 9 tests and
+the 1 structure check pass. ShellCheck on every script reports no findings
+after 14 were fixed. `tests/deployed/dev.sh` passed 14 `gateway` and 3
+Content Studio checks.

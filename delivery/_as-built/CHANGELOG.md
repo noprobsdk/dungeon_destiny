@@ -2,6 +2,19 @@
 
 Published changes to the as-built documentation, newest first.
 
+## 2026-12-30: FR-00007 published
+
+- **Change:** Published FR-00007. Replaced the per-Feature Request test
+  layout in `delivery-pipeline.md` with the tests by component, the rule for
+  an open Feature Request's tests in `tests/fr/FR-<number>/`, and
+  `tests/run.sh`; updated the game client's test, screen-test, and bridge
+  rows. The Verification sections of the other pages keep the test paths of
+  their time (DD-025).
+- **Source:** [FR-00007: Test structure by component](../FR/FR-00007-test-structure/README.md),
+  its `CHANGELOG.md`, and its `implementation_report.md`.
+- **Affected files:** `README.md`, `CHANGELOG.md`,
+  `08-technical/service-architecture/delivery-pipeline.md`.
+
 ## 2026-12-27: FR-00006 published
 
 - **Change:** Published FR-00006. Added Player Identity (`POST /auth/sign-in`,
